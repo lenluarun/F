@@ -1,6 +1,9 @@
 """Load the packaged extension in Chromium and call the installed Windows MCP host."""
 import json
 import sys
+import subprocess
+import ctypes as c
+import time
 import tempfile
 import winreg
 from pathlib import Path
@@ -32,8 +35,48 @@ try:
         page.get_by_text('End session', exact=True).click()
         expect(page.locator('#status')).to_contain_text('Session ended')
         from chat_sites import test_chat
-        with tempfile.TemporaryDirectory(dir=Path.cwd()) as workspace:
-            test_chat(context, workspace)
+        page.goto(origin+'sites.html')
+        page.locator('#url').fill('https://assistant.example/chat/123')
+        page.get_by_text('Allow site',exact=True).click()
+        expect(page.locator('#sites')).to_contain_text('https://assistant.example')
+        page.reload()
+        page.get_by_text('Remove',exact=True).click()
+        expect(page.locator('#sites')).to_contain_text('No additional sites')
+        page.locator('#url').fill('http://assistant.example')
+        page.get_by_text('Allow site',exact=True).click()
+        expect(page.locator('#message')).to_contain_text('HTTPS')
+        from windows_dialogs import windows, wait_window, user
+        proc=subprocess.Popen([str(root/'FolderGate.exe')])
+        try:
+            main=wait_window('FolderGate · Workspace')
+            def click_button(window,caption):
+                control=next(h for h,t,k in windows(window) if t==caption and 'BUTTON' in k.upper())
+                user.PostMessageW(control,0xF5,0,0)
+            click_button(main,'Run signed-in test')
+            dialog=wait_window('FolderGate · Signed-in edit test')
+            handle=next(h for h,t,k in windows(dialog) if 'EDIT' in k.upper() and 'COMBO' not in k.upper())
+            buf=c.create_unicode_buffer(2048)
+            user.SendMessageW(handle,13,len(buf),c.addressof(buf))
+            workspace=Path(buf.value);assert workspace.name.startswith('FolderGate-check-')
+            assert sum(t=='Awaiting edit' for _,t,_ in windows(dialog))==3
+            test_chat(context,workspace)
+            click_button(dialog,'Verify saved files')
+            for _ in range(40):
+                if sum(t=='Verified on disk' for _,t,_ in windows(dialog))==3:break
+                time.sleep(.1)
+            else:raise AssertionError('Expected three independently verified edits')
+            (workspace/'drafts/grok.md').write_text('incorrect marker')
+            click_button(dialog,'Verify saved files')
+            for _ in range(40):
+                if any('unexpected text' in t for _,t,_ in windows(dialog)):break
+                time.sleep(.1)
+            else:raise AssertionError('Wrong marker must not verify')
+            user.PostMessageW(dialog,0x10,0,0)
+            user.PostMessageW(main,0x10,0,0)
+            proc.wait(timeout=10)
+            print('Installed test button verified three approved nested-file edits and detected unexpected content.')
+        finally:
+            if proc.poll() is None:proc.kill();proc.wait()
         context.close()
 finally:
     winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key_path)

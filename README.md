@@ -1,10 +1,10 @@
-# FolderGate 1.3 for Windows
+# FolderGate 1.4 for Windows
 
 FolderGate by Lenlu Groups connects a user-approved workspace to a local editor, AI chat extension, or private HTTPS client. A Windows dialog reviews every bridge listing, read and proposed write.
 
 ## Install and open the dashboard
 
-1. Sign in to GitHub, open a successful **Actions → Windows installer** run, and download the **FolderGate-Windows-Setup** artifact. Extract it and run **FolderGate-Setup-1.3.0.exe** on x64 Windows 10 or 11. The installer is unsigned. Close any previous FolderGate controller before upgrading.
+1. Sign in to GitHub, open a successful **Actions → Windows installer** run, and download the **FolderGate-Windows-Setup** artifact. Extract it and run **FolderGate-Setup-1.4.0.exe** on x64 Windows 10 or 11. The installer is unsigned. Close any previous FolderGate controller before upgrading.
 2. Choose an install directory and optional desktop shortcut. The default is **%LOCALAPPDATA%\Programs\FolderGate**. Open **Lenlu Groups → FolderGate** from Start.
 3. FolderGate opens its **native Windows workspace**. The blue sidebar switches between Overview, Workspace, Connections and Activity. Collapse it to an icon rail or expand it again. The localhost bridge starts in the background.
 4. Click **Open workspace**, select a trusted folder on Windows and approve its listing. Open a subfolder, then select a file. Use **Open selected** to read it, edit its contents, and choose **Review and save**. Enable write requests when selecting the folder if you plan to edit. To create a file, enter its relative path above the editor.
@@ -39,7 +39,17 @@ The native host supports UTF-8 **.txt**, **.md** and **.csv** up to **64 KiB**. 
 
 ## Test an AI-proposed edit with a signed-in browser
 
-The installer includes **Check-SignedInEdit.ps1**. Run it in PowerShell on the interactive Windows PC with FolderGate installed. It prepares three separate UTF-8 files under a fresh project directory in Documents. Follow its prompts for ChatGPT, Gemini and Grok. In each chat, request the file, approve the read on Windows, share the result, then ask the AI to return a write request. Review and approve the proposed edit on Windows. The script rereads the saved file and checks that the original unique marker survived and the status changed. It asks for no credentials and leaves the three test files for inspection. A disk match alone establishes the saved contents; the operator must also observe the signed-in conversation and desktop approvals.
+1. In FolderGate, click **Overview → Run signed-in test**. The app creates a fresh test workspace in Documents, with one uniquely marked Markdown file per provider inside **drafts**. Keep this window open to see all three disk results.
+2. Choose Chrome or Edge with the extension installed. Click **Open ChatGPT** and **Copy ChatGPT task**, then send the task in your signed-in chat. In the chat panel, choose **Use AI request → Request approval**. On Windows choose the displayed test workspace and enable individual write requests. If the panel already uses another workspace, click **End session** first.
+3. Approve the read, click **Add result to chat draft** and send it. When the AI returns its proposed write, use **Use AI request → Request approval** again. Review the path and contents on Windows before approving.
+4. The corresponding row changes to **Verified on disk** only when the saved file retains its marker and has the expected reviewed status. Other outcomes include **Awaiting edit**, **Changed · unexpected text**, and **File missing**. Click **Verify saved files** to check immediately. Repeat for Gemini and Grok. The test verifies file contents. You observe the signed-in conversation and its approvals.
+5. **Open test folder** shows the actual files in Explorer. Closing and reopening the test starts a fresh run. Previous test folders remain in Documents. The PowerShell check is also included for command-line use.
+
+### Allow another AI site
+
+Open **Connections → Chrome · allowed AI links** or its Edge equivalent in the profile containing FolderGate. You can also open FolderGate's extension options directly. Paste the HTTPS conversation link and click **Allow site**. FolderGate saves the exact origin, including a nondefault port if present. To show the in-chat panel on an additional site, visit the conversation and click the FolderGate toolbar icon. Repeat that click after reloading the tab. The extension uses the browser's active-tab grant; it does not request blanket access to every website.
+
+Select **Remove** in the same screen to revoke a custom site. Folder selection and each read or write are authorized on the Windows desktop. There is no need to grant the AI website general file-editing permission. Individual AI sites can change their editors and message markup; use the direct operation and selected-text options where automatic detection is unavailable.
 
 ## Local MCP clients
 
@@ -61,7 +71,7 @@ cd F
 .\build.ps1
 ~~~
 
-For a custom compiler location, pass **-IsccPath 'D:\Tools\Inno Setup 6\ISCC.exe'**. The script builds the launcher, HTTP(S) host and MCP executable, compiles **installer/FolderGate.iss**, writes **dist/FolderGate-Setup-1.3.0.exe**, and prints its SHA-256 hash.
+For a custom compiler location, pass **-IsccPath 'D:\Tools\Inno Setup 6\ISCC.exe'**. The script builds the launcher, HTTP(S) host and MCP executable, compiles **installer/FolderGate.iss**, writes **dist/FolderGate-Setup-1.4.0.exe**, and prints its SHA-256 hash.
 
 The Windows workflow installs into a path with spaces, checks the controller and file transports, runs browser and approval tests, and uninstalls. The provider-page tests use local page fixtures on the three provider origins and real extension-to-Windows messaging. They run without AI accounts. The HTTPS integration test uses a trusted test certificate and the runner's private interface.
 
