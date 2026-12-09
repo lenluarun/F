@@ -1,19 +1,20 @@
-# FolderGate 1.2 for Windows
+# FolderGate 1.3 for Windows
 
 FolderGate by Lenlu Groups connects a user-approved workspace to a local editor, AI chat extension, or private HTTPS client. A Windows dialog reviews every bridge listing, read and proposed write.
 
 ## Install and open the dashboard
 
-1. Sign in to GitHub, open a successful **Actions → Windows installer** run, and download the **FolderGate-Windows-Setup** artifact. Extract it and run **FolderGate-Setup-1.2.0.exe** on x64 Windows 10 or 11. The installer is unsigned. Close any previous FolderGate controller before upgrading.
+1. Sign in to GitHub, open a successful **Actions → Windows installer** run, and download the **FolderGate-Windows-Setup** artifact. Extract it and run **FolderGate-Setup-1.3.0.exe** on x64 Windows 10 or 11. The installer is unsigned. Close any previous FolderGate controller before upgrading.
 2. Choose an install directory and optional desktop shortcut. The default is **%LOCALAPPDATA%\Programs\FolderGate**. Open **Lenlu Groups → FolderGate** from Start.
-3. The **Host controller** starts the local service, checks its health, then opens the dashboard in your Windows default browser. Keep the controller open. Close and reopen browser tabs freely, and use **Open dashboard** to recover the current address. Closing the controller ends its local and network hosts.
-4. If an old bookmark says **127.0.0.1 refused to connect**, use **Open dashboard**. Each launch uses an available port. If the controller reports startup failure, check the installed helper files and repair the install. Settings or company policies blocking local services may require help from your administrator.
+3. FolderGate opens its **native Windows workspace**. The blue sidebar switches between Overview, Workspace, Connections and Activity. Collapse it to an icon rail or expand it again. The localhost bridge starts in the background.
+4. Click **Open workspace**, select a trusted folder on Windows and approve its listing. Open a subfolder, then select a file. Use **Open selected** to read it, edit its contents, and choose **Review and save**. Enable write requests when selecting the folder if you plan to edit. To create a file, enter its relative path above the editor.
+5. Under **Connections**, use **Check connection** to recover the local service if it stopped. Closing the native window ends the hosts it started. The AI chats and remote HTTPS client still run in their respective browsers.
 
 ## Use FolderGate inside ChatGPT, Gemini and Grok
 
-1. On the dashboard, under **Connections**, choose Chrome or Edge and click **Install extension**. FolderGate opens the installed extension folder and tries to open the browser’s extension manager. If needed, open **chrome://extensions** or **edge://extensions** manually.
+1. On the dashboard, under **Connections**, click **Install in Chrome** or **Install in Edge**. FolderGate opens the installed extension folder and tries to open the browser’s extension manager. If needed, open **chrome://extensions** or **edge://extensions** manually.
 2. Enable **Developer mode**, click **Load unpacked**, and choose the **extension** folder inside the install directory. After an upgrade, click **Reload** in the extension manager. The browser requires user confirmation for unpacked installation. Managed browsers may require administrator deployment.
-3. Refresh your chat at **chatgpt.com**, **gemini.google.com**, or **grok.com**. Click **FolderGate** in the bottom corner. Your Windows default browser can still display the dashboard when you use a different browser for these conversations.
+3. Refresh your chat at **chatgpt.com**, **gemini.google.com**, or **grok.com**. Click **FolderGate** in the bottom corner.
 4. For a direct request, choose **Browse folder**, **Read file**, or **Save proposed text**. Use a workspace-relative path such as **drafts/notes.md**. Leave the browse path empty to list the workspace root.
 5. To use an AI-generated request, click **Add tool instructions**, add your natural-language task to the chat draft, and send. Once the AI replies, click **Use AI request**. FolderGate fills in the operation, path and proposed content from a recognized code block. Review them. **Use latest reply** can also take selected text or a response as the proposed file contents. If the page layout changes, choose the operation and path directly.
 6. Click **Request approval**. On the first request, browse or enter a workspace path on the Windows desktop. Leave writes off for a read-only session or check **Allow individual write requests**. Click **Use folder**. Review the Windows dialog and approve once or deny.
@@ -25,20 +26,20 @@ The native host supports UTF-8 **.txt**, **.md** and **.csv** up to **64 KiB**. 
 
 ## Localhost and private HTTPS access
 
-**Localhost.** Choose **Open local file requests** in the dashboard to list, read, create or replace supported files through the native bridge from your default browser. The workspace is chosen on the desktop. The HTTP listener binds to loopback and checks the request host, browser origin and application header. The desktop browser editor and bridge have independent workspace permissions.
+**Localhost.** The native workspace talks to the loopback host. The Windows process owns its lifetime. Its HTTP interface checks the host, browser origin and application header. Access from each AI extension session still requires its own desktop permission.
 
 **Private network.** Connect both devices to the same trusted private network. Obtain a TLS certificate and matching PEM private key for the PC's private IPv4 address. The certificate must include that IP as a subject alternative name, be within its validity period, and chain to a CA trusted by the client device. Use your organization's private CA or a locally managed CA. Keep its private keys on the host.
 
-1. In **Connections**, click **Start HTTPS host**. In the Windows controller choose the private interface, certificate and key. The controller copies a private connection link to the clipboard. Share it only with the intended client.
+1. In **Connections**, click **Start HTTPS host**. In the Windows dialog choose the private interface, certificate and key. The controller copies a private connection link to the clipboard. Share it only with the intended client.
 2. Open the full link on the other device. The fragment supplies an in-memory host access token to the page, which uses a bearer header for file requests. The client saves the token in session storage for reloads. The host owner chooses the workspace and approves every operation on Windows.
 3. If Windows Firewall prompts, allow the private network appropriate to your environment. The listener uses an available port. There is no automatic firewall change or router port forwarding.
-4. **End session** clears the client's token and releases the workspace. **Stop sharing** or closing the controller shuts down the network host and revokes its link. Starting again produces a new link. Use one trusted client at a time per link. Anyone possessing a live link can submit requests for desktop review.
+4. **End session** clears the client's token and releases the workspace. **Stop sharing** or closing the native window shuts down the network host and revokes its link. Starting again produces a new link. Use one trusted client at a time per link. Anyone possessing a live link can submit requests for desktop review.
 
-**Logs.** The dashboard displays the most recent host and MCP events, refreshed every five seconds. Host activity records timestamps, tool names, and outcomes. File bodies, TLS keys and connection tokens are excluded. Logs are size-limited under **%APPDATA%\Lenlu Groups\FolderGate**. The desktop editor’s session activity can also be exported as CSV.
+**Logs.** The dashboard displays the most recent host and MCP events, refreshed every five seconds. Host activity records timestamps, tool names, and outcomes. File bodies, TLS keys and connection tokens are excluded. Logs are size-limited under **%APPDATA%\Lenlu Groups\FolderGate**. Open **Activity → Refresh log** for the latest entries.
 
-## Desktop editor and mobile preview
+## Test an AI-proposed edit with a signed-in browser
 
-Use **Choose folder**, select a file, enable editing, then **Review edit → Approve and save**. The desktop editor accepts UTF-8 TXT, Markdown, JSON, CSV, YAML, TOML, XML and LOG up to 1 MiB, scans eight directory levels and limits each scan to 10,000 entries. Browsers without the directory-picker API use the native file-request page. The separate **mobile bridge demo** uses sample data and simulated QR pairing. Actual remote file access uses the private HTTPS workflow above.
+The installer includes **Check-SignedInEdit.ps1**. Run it in PowerShell on the interactive Windows PC with FolderGate installed. It prepares three separate UTF-8 files under a fresh project directory in Documents. Follow its prompts for ChatGPT, Gemini and Grok. In each chat, request the file, approve the read on Windows, share the result, then ask the AI to return a write request. Review and approve the proposed edit on Windows. The script rereads the saved file and checks that the original unique marker survived and the status changed. It asks for no credentials and leaves the three test files for inspection. A disk match alone establishes the saved contents; the operator must also observe the signed-in conversation and desktop approvals.
 
 ## Local MCP clients
 
@@ -60,7 +61,7 @@ cd F
 .\build.ps1
 ~~~
 
-For a custom compiler location, pass **-IsccPath 'D:\Tools\Inno Setup 6\ISCC.exe'**. The script builds the launcher, HTTP(S) host and MCP executable, compiles **installer/FolderGate.iss**, writes **dist/FolderGate-Setup-1.2.0.exe**, and prints its SHA-256 hash.
+For a custom compiler location, pass **-IsccPath 'D:\Tools\Inno Setup 6\ISCC.exe'**. The script builds the launcher, HTTP(S) host and MCP executable, compiles **installer/FolderGate.iss**, writes **dist/FolderGate-Setup-1.3.0.exe**, and prints its SHA-256 hash.
 
 The Windows workflow installs into a path with spaces, checks the controller and file transports, runs browser and approval tests, and uninstalls. The provider-page tests use local page fixtures on the three provider origins and real extension-to-Windows messaging. They run without AI accounts. The HTTPS integration test uses a trusted test certificate and the runner's private interface.
 

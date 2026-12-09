@@ -21,6 +21,7 @@ SolidCompression=yes
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
 [Files]
+Source: "..\windows\Check-SignedInEdit.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\FolderGateMcp.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\windows\native-host.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\extension\*"; DestDir: "{app}\extension"; Flags: recursesubdirs createallsubdirs ignoreversion

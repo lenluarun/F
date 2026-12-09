@@ -12,8 +12,25 @@ using System.Windows.Forms;
 
 internal sealed partial class Controller
 {
+    sealed class NavigationRail : FlowLayoutPanel {
+        protected override void OnPaintBackground(PaintEventArgs e){
+            if(Width==0||Height==0)return;
+            using(var brush=new LinearGradientBrush(ClientRectangle,Color.FromArgb(247,251,255),Color.FromArgb(202,221,238),80f))
+                e.Graphics.FillRectangle(brush,ClientRectangle);
+        }
+    }
+    sealed class NavButton : Button {
+        protected override void OnResize(EventArgs e){
+            base.OnResize(e);if(Width<20||Height<20)return;
+            using(var path=new GraphicsPath()){
+                const int d=16;path.AddArc(0,0,d,d,180,90);path.AddArc(Width-d,0,d,d,270,90);
+                path.AddArc(Width-d,Height-d,d,d,0,90);path.AddArc(0,Height-d,d,d,90,90);path.CloseFigure();
+                var old=Region;Region=new Region(path);if(old!=null)old.Dispose();
+            }
+        }
+    }
     static readonly Color Ink=Color.FromArgb(31,49,70), Blue=Color.FromArgb(38,104,174);
-    readonly FlowLayoutPanel rail=new FlowLayoutPanel();
+    readonly FlowLayoutPanel rail=new NavigationRail();
     readonly Panel body=new Panel();
     readonly Label heading=new Label();
     readonly ToolTip hints=new ToolTip();
@@ -28,7 +45,7 @@ internal sealed partial class Controller
         return new Label{Text=text,Font=Face(size,bold),ForeColor=Ink,AutoSize=true,Margin=new Padding(0,0,0,8)};
     }
     Button Command(string label,Action run,bool primary=false){
-        var b=new Button{Text=label,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,FlatStyle=FlatStyle.Flat,Padding=new Padding(10,5,10,5),
+        var b=new NavButton{Text=label,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,FlatStyle=FlatStyle.Flat,Padding=new Padding(10,5,10,5),
             Font=Face(9,true),BackColor=primary?Blue:Color.White,ForeColor=primary?Color.White:Ink,Margin=new Padding(0,0,8,5),Cursor=Cursors.Hand};
         b.FlatAppearance.BorderColor=Color.FromArgb(199,215,229);b.Click+=(s,e)=>{try{run();}catch(Exception ex){status.Text=ex.Message;}};return b;
     }
@@ -52,7 +69,9 @@ internal sealed partial class Controller
     void Sidebar(){
         foreach(Control c in rail.Controls.Cast<Control>().ToArray())c.Dispose();
         navigation.Clear();rail.Width=compact?76:200;
-        var brand=Caption(compact?"FG":"FolderGate",compact?16:19,true);rail.Controls.Add(brand);
+        var logo=new PictureBox{Width=39,Height=37,SizeMode=PictureBoxSizeMode.Zoom,ImageLocation=Path.Combine(install,"app","demo","logo.png"),Margin=new Padding(1,0,0,7)};
+        rail.Controls.Add(logo);
+        if(!compact)rail.Controls.Add(Caption("FolderGate",19,true));
         if(!compact)rail.Controls.Add(Caption("LENLU GROUPS",8));
         var toggle=Command(compact?"»":"‹   Collapse sidebar",()=>{compact=!compact;Sidebar();});toggle.AccessibleName="Toggle sidebar";rail.Controls.Add(toggle);
         string[] pages={"Overview","Workspace","Connections","Activity"};
