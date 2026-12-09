@@ -20,7 +20,7 @@ func main() {
 	if err != nil { panic(err) }
 	address := listener.Addr().String()
 	assets := map[string]bool{}
-	for _, path := range []string{"/", "/index.html", "/desktop.js", "/desktop.css", "/demo/index.html", "/demo/app.js", "/demo/qr.js", "/demo/bridge.svg", "/demo/style.css", "/demo/logo.png"} { assets[path] = true }
+	for _, path := range []string{"/", "/index.html", "/desktop.js", "/desktop.css", "/demo/", "/demo/index.html", "/demo/app.js", "/demo/qr.js", "/demo/bridge.svg", "/demo/style.css", "/demo/logo.png"} { assets[path] = true }
 	files := http.FileServer(http.Dir(root))
 	server := &http.Server{
 		ReadHeaderTimeout: 5*time.Second, IdleTimeout: 30*time.Second,
