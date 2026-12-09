@@ -4,28 +4,16 @@ using System.IO;
 using System.Net;
 using System.Windows.Forms;
 
-internal sealed class Controller : Form
+internal sealed partial class Controller : Form
 {
     readonly string install=AppDomain.CurrentDomain.BaseDirectory;
     readonly Label status=new Label {AutoSize=false,Width=475,Height=44};
-    readonly FlowLayoutPanel panel=new FlowLayoutPanel {Dock=DockStyle.Fill,Padding=new Padding(16),AutoScroll=true};
     Process local, network;
     string url, networkUrl;
-    static void Open(string target){Process.Start(new ProcessStartInfo(target){UseShellExecute=true});}
-    void ActionButton(string title,Action action){
-        var button=new Button{Text=title,AutoSize=true,Height=34,Padding=new Padding(5)};
-        button.Click+=(s,e)=>{try{action();}catch(Exception ex){MessageBox.Show(this,ex.Message,"FolderGate");}};
-        panel.Controls.Add(button);
-    }
-    public Controller(bool launch){
-        Text="FolderGate · Host controller";Width=555;Height=260;StartPosition=FormStartPosition.CenterScreen;
-        Controls.Add(panel);panel.Controls.Add(status);
-        ActionButton("Open dashboard",()=>{EnsureLocal();Open(url);});
-        ActionButton("Install extension",()=>Open(Path.Combine(install,"extension")));
-        ActionButton("Start HTTPS network host",StartNetwork);
-        ActionButton("Copy network link",()=>{if(network==null||network.HasExited)throw new Exception("Start the network host first.");Clipboard.SetText(networkUrl);});
-        ActionButton("Stop network host",()=>{Stop(ref network);SetNetworkState(false);status.Text="Network host stopped. Local dashboard remains available.";});
-        Shown+=(s,e)=>{try{EnsureLocal();if(launch)Open(url);}catch(Exception ex){status.Text=ex.Message;}};
+    public Controller(){
+        BuildWindow();
+        Shown+=(s,e)=>{try{EnsureLocal();}catch(Exception ex){status.Text=ex.Message;}};
+        FormClosing+=(s,e)=>{if(!Discard())e.Cancel=true;};
         FormClosed+=(s,e)=>{Stop(ref network);Stop(ref local);};
     }
     static void Stop(ref Process p){
@@ -58,7 +46,7 @@ internal sealed class Controller : Form
         if(uri.Scheme!="http"||uri.Host!="127.0.0.1")throw new Exception("Unexpected dashboard address.");
         var check=(HttpWebRequest)WebRequest.Create(url+"health");check.Proxy=null;check.Timeout=4000;
         using(var response=check.GetResponse()){}
-        status.Text="Dashboard online · "+url+"\r\nKeep this controller open while using FolderGate.";
+        status.Text="Dashboard online · "+url+"\r\nWorkspace service connected.";
     }
     void StartNetwork(){
         if(network!=null&&!network.HasExited){Clipboard.SetText(networkUrl);status.Text="Network host is running. Private connection link copied.";return;}
@@ -81,7 +69,7 @@ internal sealed class Controller : Form
         try{
             if(!File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"FolderGateHost.exe")))throw new Exception("Host missing. Run FolderGate Setup again.");
             if(Array.IndexOf(args,"--self-test")>=0)return 0;
-            Application.EnableVisualStyles();Application.Run(new Controller(Array.IndexOf(args,"--controller-only")<0));return 0;
+            Application.EnableVisualStyles();Application.Run(new Controller());return 0;
         }catch(Exception e){MessageBox.Show(e.Message,"FolderGate");return 1;}
     }
 }

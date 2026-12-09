@@ -18,7 +18,7 @@ try {
     if ((go env GOOS) -ne 'windows' -or (go env GOARCH) -ne 'amd64') { throw 'Use a Windows x64 Go toolchain for this installer.' }
     go build -trimpath -o build/FolderGateHost.exe windows/host/main.go
     if ($LASTEXITCODE) { throw 'Local interface host compilation failed.' }
-    & $compiler /nologo /target:winexe /platform:anycpu /reference:System.Windows.Forms.dll /win32icon:windows\FolderGate.ico /out:build\FolderGate.exe windows\Launcher.cs
+    & $compiler /nologo /target:winexe /platform:anycpu /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll /win32icon:windows\FolderGate.ico /out:build\FolderGate.exe windows\Launcher.cs windows\Dashboard.cs
     if ($LASTEXITCODE) { throw 'Launcher compilation failed.' }
     & $compiler /nologo /target:exe /platform:anycpu /reference:System.Windows.Forms.dll /reference:System.Web.Extensions.dll /reference:System.Drawing.dll /out:build\FolderGateMcp.exe windows\McpHost.cs
     if ($LASTEXITCODE) { throw 'MCP host compilation failed.' }

@@ -19,8 +19,8 @@ import urllib.request
 from windows_dialogs import consent, wait_window, windows, user
 
 install=Path(sys.argv[1])
-with subprocess.Popen([str(install/'FolderGate.exe'),'--controller-only']) as controller:
-    hwnd=wait_window('FolderGate · Host controller')
+with subprocess.Popen([str(install/'FolderGate.exe')]) as controller:
+    hwnd=wait_window('FolderGate · Workspace')
     try:
         for _ in range(100):
             found=re.search(r'http://127\.0\.0\.1:\d+/',str(windows(hwnd)))
