@@ -80,7 +80,7 @@ async function scan(folder) {
 }
 $('choose').onclick = () => task(async () => {
   if (!discard()) return;
-  if (!window.showDirectoryPicker) throw Error('Open FolderGate in Microsoft Edge to choose a local folder.');
+  if (!window.showDirectoryPicker) { location.assign('remote.html'); return; }
   await scan(await window.showDirectoryPicker({mode:'read'}));
 });
 $('refresh').onclick = () => task(async () => { if (discard()) await scan(root); });

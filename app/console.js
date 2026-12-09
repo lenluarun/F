@@ -33,7 +33,7 @@ async function refresh(){
  }catch{ id('hostStatus').textContent='Host unavailable';notes.textContent='Open FolderGate from the Windows Start menu to start the installed host.';}
 }
 for(const [button,route,message] of [['install','install','Extension folder opened. In Chrome or Edge, open Extensions, enable Developer mode and choose Load unpacked.'],['network','network','Continue in the Windows host controller to choose the interface and TLS files.'],['stopNetwork','network-stop','Network stop requested.']]){
- id(button).onclick=async()=>{try{await api(route,{});notes.textContent=message;await refresh();}catch(e){notes.textContent=e.message;}};
+ id(button).onclick=async()=>{try{const r=await api(route,route==='install'?{browser:id('installBrowser').value}:{});notes.textContent=route==='install'&&r.managerOpened?'In the extensions manager, enable Developer mode and select Load unpacked. Choose the extension folder just opened.':message;await refresh();}catch(e){notes.textContent=e.message;}};
 }
 id('refreshLogs').onclick=refresh;refresh();setInterval(()=>{if(!document.hidden)refresh();},5000);
 })();

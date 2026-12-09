@@ -6,6 +6,7 @@ import (
  "crypto/rand"
  "crypto/subtle"
  "crypto/tls"
+ "crypto/x509"
  "encoding/base64"
  "encoding/json"
  "flag"
@@ -55,6 +56,9 @@ func run() error {
  if network{
   ip:=net.ParseIP(*lan);if ip==nil||ip.To4()==nil||!ip.IsPrivate(){return fmt.Errorf("select a private IPv4 address")}
   var err error;pair,err=tls.LoadX509KeyPair(*cert,*key);if err!=nil{return err}
+  leaf,e:=x509.ParseCertificate(pair.Certificate[0]);if e!=nil{return e}
+  if e=leaf.VerifyHostname(ip.String());e!=nil{return e}
+  if time.Now().Before(leaf.NotBefore)||time.Now().After(leaf.NotAfter){return fmt.Errorf("certificate is outside its validity period")}
   bind=ip.String();scheme="https"
  }
  exe,err:=os.Executable();if err!=nil{return err};base:=filepath.Dir(exe)
@@ -93,7 +97,10 @@ func run() error {
    case (r.URL.Path=="/api/network"||r.URL.Path=="/api/network-stop") && r.Method=="POST" && !network:
     fmt.Println(strings.TrimPrefix(r.URL.Path,"/api/"));fmt.Fprint(w,"{}");return
    case r.URL.Path=="/api/install" && r.Method=="POST" && !network:
-    cmd:=exec.Command("explorer.exe",filepath.Join(base,"extension"));if e:=cmd.Start();e!=nil{http.Error(w,"Could not open extension folder",500);return};go cmd.Wait();fmt.Fprint(w,"{}");return
+    var choice struct{Browser string};if e:=json.NewDecoder(http.MaxBytesReader(w,r.Body,1024)).Decode(&choice);e!=nil{http.Error(w,"Browser selection required",400);return}
+    relative,page:="Google/Chrome/Application/chrome.exe","chrome://extensions";if choice.Browser=="edge"{relative,page="Microsoft/Edge/Application/msedge.exe","edge://extensions"}else if choice.Browser!="chrome"{http.Error(w,"Choose Chrome or Edge",400);return}
+    opened:=false;for _,env:=range []string{"ProgramFiles","ProgramFiles(x86)","LOCALAPPDATA"}{root:=os.Getenv(env);if root==""{continue};browser:=filepath.Join(root,filepath.FromSlash(relative));if _,e:=os.Stat(browser);e==nil{manager:=exec.Command(browser,page);if e=manager.Start();e==nil{go manager.Wait();opened=true;break}}}
+    cmd:=exec.Command("explorer.exe",filepath.Join(base,"extension"));if e:=cmd.Start();e!=nil{http.Error(w,"Could not open extension folder",500);return};go cmd.Wait();json.NewEncoder(w).Encode(map[string]bool{"managerOpened":opened});return
    case r.URL.Path=="/api/tool" && r.Method=="POST":
     if !worker.mu.TryLock(){http.Error(w,"A request is awaiting desktop approval",409);return};defer worker.mu.Unlock()
     raw,e:=io.ReadAll(http.MaxBytesReader(w,r.Body,400000));if e!=nil||!json.Valid(raw){http.Error(w,"Invalid request",400);return}
