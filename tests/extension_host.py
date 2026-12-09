@@ -32,7 +32,7 @@ try:
         page.get_by_text('End session', exact=True).click()
         expect(page.locator('#status')).to_contain_text('Session ended')
         from chat_sites import test_chat
-        with tempfile.TemporaryDirectory() as workspace:
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as workspace:
             test_chat(context, workspace)
         context.close()
 finally:

@@ -38,7 +38,7 @@ try:
 except OSError:pass
 else:raise AssertionError('Controller did not release its listener.')
 
-with tempfile.TemporaryDirectory() as temp:
+with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
     folder=Path(temp);(folder/'drafts').mkdir()
     openssl=shutil.which('openssl') or str(Path(os.environ['ProgramFiles'])/'Git/usr/bin/openssl.exe')
     ip=next(a[4][0] for a in socket.getaddrinfo(socket.gethostname(),None,socket.AF_INET) if ipaddress.ip_address(a[4][0]).is_private and not ipaddress.ip_address(a[4][0]).is_loopback)
@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory() as temp:
                     else:raise AssertionError('Access should have been denied.')
                 done=consent(folder)
                 result=request('write_text_file',{'name':'drafts/host.md','text':'verified '+url.scheme})
-                done();assert not result['isError'],result
+                assert not result['isError'],result;done()
                 done=consent();result=request('read_text_file',{'name':'drafts/host.md'});done()
                 assert result['content'][0]['text']=='verified '+url.scheme
                 done=consent(approve=False);result=request('write_text_file',{'name':'drafts/host.md','text':'denied'});done()
