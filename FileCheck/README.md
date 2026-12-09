@@ -4,8 +4,8 @@ A native Windows duplicate-file finder by **Lenlu Groups**. Use it to audit proj
 
 ## Get started
 
-1. On GitHub open **Actions → Lenlu FileCheck for Windows** and choose a successful run. Sign in to download the **Lenlu-FileCheck-Windows** ZIP. Extract it.
-2. Run **FileCheck.exe** for the portable app or **Lenlu-FileCheck-Setup-1.0.0.exe** to install it for your Windows account. Both are unsigned. Windows 10 or 11 with .NET Framework 4.8 is recommended.
+1. Download the portable executable or installer from [GitHub Releases](https://github.com/lenluarun/F/releases).
+2. Run **FileCheck.exe** for the portable app or **Lenlu-FileCheck-Setup-1.0.1.exe** to install it for your Windows account. Both are unsigned. Windows 10 or 11 with .NET Framework 4.8 is recommended.
 3. Click **Browse** or paste a folder path. Select **Include subfolders** and a minimum file size. Click **Scan folder**. You can cancel a scan.
 4. Review duplicate groups in descending order of extra copy size. Select a group to see every matching path. Filter by part of a filename or path. Select a copy and click **Show in Explorer** to inspect it.
 5. **Export CSV** saves all matched paths, sizes, group numbers and SHA-256 fingerprints, including groups hidden by the search filter. **Skipped entries** lists entries excluded during discovery or comparison. A rescan replaces the previous results.
@@ -20,4 +20,4 @@ FileCheck indexes non-empty files meeting the chosen size threshold, hashes cand
 
 ## Build
 
-Run **.\build.ps1** from Windows PowerShell with .NET Framework and Inno Setup 6 installed. Outputs go to **build**. The app embeds the Lenlu color mascot and reverse monochrome footer lockup derived from the repository's Lenlu brand assets. Its installer has a dedicated product identity.
+Run **.\build.ps1** from Windows PowerShell with .NET Framework and Inno Setup 6 installed. Outputs go to **build**. The original green folder-and-gateway mark identifies FileCheck in the header, app icon and installer. The footer carries the monochrome Lenlu Groups lockup and the credit **A digital product by Lenlu Groups**. Its installer has a dedicated product identity.

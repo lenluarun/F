@@ -25,7 +25,7 @@ jobs:
       - name: Install, scan through the window, and uninstall
         run: |
           $dest = "$env:RUNNER_TEMP\FileCheck Test"
-          $p = Start-Process build\Lenlu-FileCheck-Setup-1.0.0.exe -ArgumentList "/VERYSILENT /NORESTART /SUPPRESSMSGBOXES /DIR=`"$dest`"" -Wait -PassThru
+          $p = Start-Process build\Lenlu-FileCheck-Setup-1.0.1.exe -ArgumentList "/VERYSILENT /NORESTART /SUPPRESSMSGBOXES /DIR=`"$dest`"" -Wait -PassThru
           if ($p.ExitCode) { throw 'Setup failed' }
           python tests/window.py "$dest\FileCheck.exe"
           if ($LASTEXITCODE) { throw 'Installed window test failed' }
@@ -35,6 +35,6 @@ jobs:
         with:
           name: Lenlu-FileCheck-Windows
           path: |
-            FileCheck/build/Lenlu-FileCheck-Setup-1.0.0.exe
+            FileCheck/build/Lenlu-FileCheck-Setup-1.0.1.exe
             FileCheck/build/FileCheck.exe
           if-no-files-found: error

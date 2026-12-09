@@ -11,7 +11,7 @@ using System.Windows.Forms;
 
 namespace Lenlu.FileCheck {
     internal sealed class Banner : Panel {
-        readonly Image mascot=Art("mascot");
+        readonly Image productLogo=Art("product-logo");
         internal static Image Art(string name){
             using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(name+".png"))
             using(var image=Image.FromStream(stream))return new Bitmap(image);
@@ -28,9 +28,13 @@ namespace Lenlu.FileCheck {
             using(var font=new Font("Segoe UI",10))
                 g.DrawString("Find identical files across a folder and its subfolders.",font,Brushes.White,26,62);
             g.InterpolationMode=InterpolationMode.HighQualityBicubic;
-            int h=Height-12;g.DrawImage(mascot,Width-h-27,6,h*mascot.Width/mascot.Height,h);
+            int tile=Height-20;
+            var badge=new Rectangle(Width-tile-22,10,tile,tile);
+            g.FillRectangle(Brushes.White,badge);
+            int w=tile-16,h=w*productLogo.Height/productLogo.Width;
+            g.DrawImage(productLogo,badge.Left+8,badge.Top+(tile-h)/2,w,h);
         }
-        protected override void Dispose(bool disposing){if(disposing)mascot.Dispose();base.Dispose(disposing);}
+        protected override void Dispose(bool disposing){if(disposing)productLogo.Dispose();base.Dispose(disposing);}
     }
     internal sealed class Window : Form {
         static readonly Color Navy=Color.FromArgb(11,17,32),Royal=Color.FromArgb(26,84,212),Ink=Color.FromArgb(32,50,75);
@@ -85,7 +89,7 @@ namespace Lenlu.FileCheck {
             status.Text="Choose a folder to check for duplicate content.";status.Dock=DockStyle.Fill;status.AutoEllipsis=true;status.AccessibleName="Scan status";content.Controls.Add(status,0,6);
             var footer=new Panel{Dock=DockStyle.Fill,BackColor=Navy,Margin=Padding.Empty};
             var brand=new PictureBox{Image=Banner.Art("footer"),SizeMode=PictureBoxSizeMode.Zoom,Bounds=new Rectangle(21,8,104,35),AccessibleName="Lenlu Groups monochrome logo"};footer.Controls.Add(brand);
-            footer.Controls.Add(new Label{Text="A Lenlu Groups digital product",ForeColor=Color.White,AutoSize=true,Location=new Point(143,17)});shell.Controls.Add(footer,0,2);
+            footer.Controls.Add(new Label{Text="A digital product by Lenlu Groups",ForeColor=Color.White,AutoSize=true,Location=new Point(143,17)});shell.Controls.Add(footer,0,2);
             ticker.Tick+=(s,e)=>{status.Text=Volatile.Read(ref progress);};
             FormClosing+=(s,e)=>{if(active!=null){e.Cancel=true;active.Cancel();status.Text="Cancelling scan…";}};
             EnableActions();
