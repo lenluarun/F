@@ -112,7 +112,7 @@ namespace Lenlu.FileCheck {
                 foreach(var file in bucket.Value){
                     token.ThrowIfCancellationRequested();progress("Comparing · "+Path.GetFileName(file));
                     try{
-                        string digest=Hash(file,bucket.Key,token);List<string> list;
+                        string digest=Hash(file,bucket.Key,token,a);List<string> list;
                         if(!hashes.TryGetValue(digest,out list))hashes[digest]=list=new List<string>();
                         list.Add(file);
                     }catch(Exception e){if(!Recoverable(e))throw;report.Issues.Add(file+" · "+e.Message);}
