@@ -52,6 +52,9 @@ with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
                 url=urllib.parse.urlsplit(host.stdout.readline().strip());assert url.hostname
                 origin=url.scheme+'://'+url.netloc
                 client=urllib.request.build_opener(urllib.request.ProxyHandler({}),urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=str(cert))))
+                print("Checking", origin, flush=True)
+                with client.open(origin+'/health',timeout=10) as health:
+                    assert health.read()==b'ready'
                 def request(tool,arguments,auth=True,source=origin):
                     headers={'Origin':source,'Content-Type':'application/json','X-FolderGate':'dashboard'}
                     if auth and network:headers['Authorization']='Bearer '+url.fragment

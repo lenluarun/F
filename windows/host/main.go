@@ -63,7 +63,6 @@ func run() error {
  }
  exe,err:=os.Executable();if err!=nil{return err};base:=filepath.Dir(exe)
  listener,err:=net.Listen("tcp4",net.JoinHostPort(bind,"0"));if err!=nil{return err}
- if network {listener=tls.NewListener(listener,&tls.Config{Certificates:[]tls.Certificate{pair},MinVersion:tls.VersionTLS12})}
  address:=listener.Addr().String();origin:=scheme+"://"+address
  secret:=make([]byte,32);if _,err=rand.Read(secret);err!=nil{return err};token:=base64.RawURLEncoding.EncodeToString(secret)
  assets:=map[string]bool{}
@@ -120,7 +119,10 @@ func run() error {
  url:=origin+"/";if network{url=origin+"/remote.html#"+token}
  fmt.Println(url);logEvent("Host started")
  go func(){scan:=bufio.NewScanner(os.Stdin);for scan.Scan(){lanActive.Store(scan.Text()=="lan-on")};server.Close()}()
- err=server.Serve(listener)
+ if network {
+  server.TLSConfig=&tls.Config{Certificates:[]tls.Certificate{pair},MinVersion:tls.VersionTLS12}
+  err=server.ServeTLS(listener,"","")
+ } else {err=server.Serve(listener)}
  // Exiting the controller revokes access and terminates pending native approval.
  cancel();worker.mu.Lock();worker.close();worker.mu.Unlock()
  logEvent("Host stopped");if err==http.ErrServerClosed{return nil};return err
