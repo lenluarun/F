@@ -1,4 +1,5 @@
 """Check controller lifecycle and actual approved file operations over HTTP and TLS."""
+import http.client
 import ipaddress
 import json
 import os
@@ -58,8 +59,15 @@ with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
                 def request(tool,arguments,auth=True,source=origin):
                     headers={'Origin':source,'Content-Type':'application/json','X-FolderGate':'dashboard'}
                     if auth and network:headers['Authorization']='Bearer '+url.fragment
-                    req=urllib.request.Request(origin+'/api/tool',data=json.dumps({'name':tool,'arguments':arguments}).encode(),headers=headers)
-                    with client.open(req,timeout=35) as resp:return json.load(resp)
+                    connection = (http.client.HTTPSConnection(url.hostname,url.port,timeout=35,context=ssl.create_default_context(cafile=str(cert)))
+                                  if network else http.client.HTTPConnection(url.hostname,url.port,timeout=35))
+                    try:
+                        connection.request('POST','/api/tool',json.dumps({'name':tool,'arguments':arguments}),headers)
+                        response=connection.getresponse()
+                        body=response.read()
+                        if response.status>=400:raise urllib.error.HTTPError(origin,response.status,response.reason,response.headers,None)
+                        return json.loads(body)
+                    finally:connection.close()
                 for auth,source in [(True,'https://another.invalid')]+([(False,origin)] if network else []):
                     try:request('list_directory',{},auth,source)
                     except urllib.error.HTTPError as exc:assert exc.code==403

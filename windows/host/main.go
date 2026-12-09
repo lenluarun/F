@@ -86,7 +86,12 @@ func run() error {
   w.Header().Set("Cache-Control","no-store");w.Header().Set("X-Frame-Options","DENY");w.Header().Set("X-Content-Type-Options","nosniff");w.Header().Set("Referrer-Policy","no-referrer")
   if r.URL.Path=="/health" && r.Method=="GET"{fmt.Fprint(w,"ready");return}
   if strings.HasPrefix(r.URL.Path,"/api/"){
-   if (r.Header.Get("Origin")!="" && r.Header.Get("Origin")!=origin)||r.Header.Get("X-FolderGate")!="dashboard" || (network&&subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")),[]byte("Bearer "+token))!=1){http.Error(w,"Forbidden",403);return}
+   if (r.Header.Get("Origin")!="" && r.Header.Get("Origin")!=origin)||r.Header.Get("X-FolderGate")!="dashboard" || (network&&subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")),[]byte("Bearer "+token))!=1){
+    // An HTTP/1.1 client can send headers before the encrypted POST body.
+    // Consume a bounded body before returning the denial and closing TLS.
+    if r.ContentLength>=0 && r.ContentLength<=400000 {_,_=io.Copy(io.Discard,http.MaxBytesReader(w,r.Body,400000))}
+    http.Error(w,"Forbidden",403);return
+   }
    w.Header().Set("Content-Type","application/json")
    switch {
    case r.URL.Path=="/api/status" && r.Method=="GET":
