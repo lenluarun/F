@@ -1,7 +1,5 @@
 # FolderGate 1.4 for Windows
 
-<p align="center"><img src="app/demo/lenlu-groups.svg" width="92" height="106" alt="Lenlu Groups"></p>
-
 FolderGate by Lenlu Groups connects a user-approved workspace to a local editor, AI chat extension, or private HTTPS client. A Windows dialog reviews every bridge listing, read and proposed write.
 
 ## Install and open the dashboard
@@ -80,3 +78,7 @@ The Windows workflow installs into a path with spaces, checks the controller and
 The dashboard and setup guide use the provided **Scroll Progress Outline** and **Button Morph Card** in the connection walkthrough. **QR Code Assemble** and **Gooey Delete Confirm** run in the pairing and emergency-stop demo. Component sources live in **ui/src**. After changing them, run **npm ci** and **npm run build** inside **ui** to rebuild the offline bundle.
 
 To remove FolderGate, close the controller, uninstall from **Settings → Apps**, and remove the unpacked extension in each browser. Your workspace files are retained. You can remove the per-user log folder separately.
+
+---
+
+<p><img src="app/demo/lenlu-groups.svg" width="25" height="29" alt="" valign="middle"> <a href="https://lenlu-groups-digital-products.lenlu-arun-9783.chatgpt.site/projects/foldergate/">A digital product by Lenlu Groups</a></p>
