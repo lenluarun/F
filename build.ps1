@@ -14,6 +14,10 @@ try {
     }
     if (!$IsccPath -or !(Test-Path $IsccPath)) { throw 'Install Inno Setup 6 or pass -IsccPath with the full path to ISCC.exe.' }
     New-Item -ItemType Directory -Force build,dist | Out-Null
+    if (!(Get-Command go -ErrorAction SilentlyContinue)) { throw 'Install Go 1.23 or later for Windows x64, then retry.' }
+    if ((go env GOOS) -ne 'windows' -or (go env GOARCH) -ne 'amd64') { throw 'Use a Windows x64 Go toolchain for this installer.' }
+    go build -trimpath -o build/FolderGateHost.exe windows/host/main.go
+    if ($LASTEXITCODE) { throw 'Local interface host compilation failed.' }
     & $compiler /nologo /target:winexe /platform:anycpu /reference:System.Windows.Forms.dll /win32icon:windows\FolderGate.ico /out:build\FolderGate.exe windows\Launcher.cs
     if ($LASTEXITCODE) { throw 'Launcher compilation failed.' }
     & $IsccPath installer/FolderGate.iss

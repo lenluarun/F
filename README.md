@@ -1,10 +1,10 @@
 # FolderGate for Windows
 
-FolderGate is a Lenlu Groups desktop text-file editor with a review step before each save. It opens a folder you choose in a dedicated Microsoft Edge app window. All desktop file operations run locally. A separate mobile bridge demo is included for trying pairing and device approvals with sample data.
+FolderGate is a Lenlu Groups desktop text-file editor with a review step before each save. It opens a folder you choose in a dedicated Microsoft Edge app window. A bundled helper serves the packaged interface on a temporary loopback port while the app window is open. Edge handles workspace reads and writes through the folder picker. A separate mobile bridge demo is included for trying pairing and device approvals with sample data.
 
 ## Install and open
 
-1. Use Windows 10 or 11 with Microsoft Edge installed. On a managed PC, your administrator must allow Edge's File System Access API. The installed app requires no browser extension, Python, Node.js, or server.
+1. Use x64 Windows 10 or 11 with Microsoft Edge installed. On a managed PC, your administrator must allow Edge's File System Access API. The installed app requires no browser extension, Python, Node.js, or separately installed server.
 2. Download the **FolderGate-Windows-Setup** artifact from a successful **Actions → Windows installer** run in this repository. Sign in to GitHub to download an artifact. Extract the ZIP and run **FolderGate-Setup-1.0.0.exe**. The build currently produces an unsigned installer.
 3. Choose the install location and optional desktop shortcut. The default is **%LOCALAPPDATA%\Programs\FolderGate** for the current user.
 4. Select **Launch FolderGate**, or open **Lenlu Groups → FolderGate** from Start.
@@ -30,7 +30,7 @@ The demo has an independent in-memory filesystem, simulated pairing and a sample
 
 ## Build the Windows installer from source
 
-Use Windows PowerShell or PowerShell 7 on Windows with Git, .NET Framework 4.8 and [Inno Setup 6](https://jrsoftware.org/isdl.php). Close FolderGate before upgrading.
+Use Windows PowerShell or PowerShell 7 on Windows with Git, Go 1.23 or later for Windows x64, .NET Framework 4.8 and [Inno Setup 6](https://jrsoftware.org/isdl.php). Close FolderGate before upgrading.
 
 ~~~powershell
 git clone https://github.com/lenluarun/F.git
@@ -44,7 +44,7 @@ If PowerShell blocks a downloaded script, inspect it first and run it in a proce
 .\build.ps1 -IsccPath 'D:\Tools\Inno Setup 6\ISCC.exe'
 ~~~
 
-The script compiles **windows/Launcher.cs** into **build/FolderGate.exe** and compiles **installer/FolderGate.iss** into **dist/FolderGate-Setup-1.0.0.exe**. The launcher finds Edge in its standard machine or per-user installation directories. The build prints a SHA-256 hash. GitHub Actions runs the same build on Windows, installs in a path containing spaces, checks the launcher prerequisites and packaged assets, and uninstalls the app.
+The script builds the **FolderGateHost.exe** loopback helper, compiles **windows/Launcher.cs** into **build/FolderGate.exe** and compiles **installer/FolderGate.iss** into **dist/FolderGate-Setup-1.0.0.exe**. The launcher finds Edge in its standard machine or per-user installation directories. The build prints a SHA-256 hash. GitHub Actions runs the same build on Windows, installs in a path containing spaces, checks the launcher prerequisites, exercises the installed editor in Edge using isolated test files, and uninstalls the app.
 
 ## Troubleshooting and removal
 

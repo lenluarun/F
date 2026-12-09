@@ -1,11 +1,15 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import sys
+import subprocess
+import atexit
 with sync_playwright() as p:
  b=p.chromium.launch(channel='msedge')
  v=b.new_page()
  errors=[];v.on('pageerror',lambda e:errors.append(str(e)))
- v.goto((Path(sys.argv[1]).resolve()).as_uri())
+ host = subprocess.Popen([str(Path(sys.argv[1]).parents[1] / "FolderGateHost.exe")],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+ atexit.register(host.stdin.close)
+ v.goto(host.stdout.readline().strip())
  assert v.evaluate("typeof window.showDirectoryPicker === 'function'")
  v.evaluate("""async () => {
  const dir=await navigator.storage.getDirectory();
@@ -24,4 +28,4 @@ with sync_playwright() as p:
  with v.expect_download() as d: v.click('#export')
  assert d.value.suggested_filename.endswith('.csv')
  assert not errors,errors
- print('File URL passed: read, filter, review, cancel, approved save, CRLF preservation, conflict rejection, CSV export.')
+ print('Installed loopback UI passed: read, filter, review, cancel, approved save, CRLF preservation, conflict rejection, CSV export.')
