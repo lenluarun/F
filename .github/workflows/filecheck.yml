@@ -1,0 +1,40 @@
+name: Lenlu FileCheck for Windows
+on:
+  push:
+    paths: ['FileCheck/**','.github/workflows/filecheck.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    defaults:
+      run:
+        working-directory: FileCheck
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build native app and setup
+        run: ./build.ps1
+      - name: Verify duplicate detection and reports
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /out:build\Checks.exe Scanner.cs tests\Checks.cs
+          if ($LASTEXITCODE) { throw 'Test compilation failed' }
+          .\build\Checks.exe
+          if ($LASTEXITCODE) { throw 'File comparison tests failed' }
+      - name: Install, scan through the window, and uninstall
+        run: |
+          $dest = "$env:RUNNER_TEMP\FileCheck Test"
+          $p = Start-Process build\Lenlu-FileCheck-Setup-1.0.0.exe -ArgumentList "/VERYSILENT /NORESTART /SUPPRESSMSGBOXES /DIR=`"$dest`"" -Wait -PassThru
+          if ($p.ExitCode) { throw 'Setup failed' }
+          python tests/window.py "$dest\FileCheck.exe"
+          if ($LASTEXITCODE) { throw 'Installed window test failed' }
+          $p = Start-Process "$dest\unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait -PassThru
+          if ($p.ExitCode -or (Test-Path "$dest\FileCheck.exe")) { throw 'Removal failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lenlu-FileCheck-Windows
+          path: |
+            FileCheck/build/Lenlu-FileCheck-Setup-1.0.0.exe
+            FileCheck/build/FileCheck.exe
+          if-no-files-found: error

@@ -1,3 +1,7 @@
+# Lenlu Groups desktop products
+
+**[Lenlu FileCheck](FileCheck/README.md)** is the new standalone Windows tool for finding duplicate files and exporting a comparison report. [Windows builds](https://github.com/lenluarun/F/actions/workflows/filecheck.yml)
+
 # FolderGate 1.4 for Windows
 
 FolderGate by Lenlu Groups connects a user-approved workspace to a local editor, AI chat extension, or private HTTPS client. A Windows dialog reviews every bridge listing, read and proposed write.
