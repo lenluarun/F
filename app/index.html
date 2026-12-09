@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>FolderGate · Local workspace</title>
+<link rel="stylesheet" href="demo/style.css"><link rel="stylesheet" href="desktop.css">
+<header class="top"><div class="brand"><img src="demo/logo.png" alt=""><div><strong>FolderGate</strong><small>BY LENLU GROUPS</small></div></div><a href="demo/index.html">Open mobile bridge demo ↗</a></header>
+<main class="content"><p class="eyebrow">DESKTOP CONSOLE</p><div class="titleline"><h1>Local workspace</h1><button id="choose" class="primary">Choose folder</button></div><p class="sub">Browse text files and review each edit before saving it to disk.</p>
+<section class="hero"><div><span class="eyebrow">● &nbsp; LOCAL FILE ACCESS</span><h2 id="folder">No folder selected</h2><p id="summary">Choose a folder on this computer to begin.</p></div></section>
+<div id="notice" role="status" aria-live="polite"></div>
+<div class="grid"><section class="card"><div class="sectionhead"><h2>Workspace files</h2><button id="refresh" disabled>Refresh</button></div><input class="filter" id="search" type="search" aria-label="Search by filename" placeholder="Search by filename"><div id="list"></div></section>
+<section class="card"><div class="sectionhead"><h2>Editor</h2><span class="chip" id="access">Read only</span></div><label for="editor" id="filename">Select a file to preview</label><textarea id="editor" readonly spellcheck="false"></textarea><div class="actions"><button id="enable" disabled>Enable edits</button><button id="review" class="primary" disabled>Review edit</button></div></section></div>
+<section class="card activity"><div class="sectionhead"><h2>Session activity</h2><button id="export">Export CSV</button></div><ul id="log"></ul></section><footer class="foot"><span>FolderGate · Lenlu Groups</span><span>Local desktop</span></footer></main>
+<dialog id="confirm"><h2>Review the edit</h2><p id="target"></p><div class="compare"><div><h3>Saved version</h3><pre id="before"></pre></div><div><h3>Proposed version</h3><pre id="after"></pre></div></div><div class="actions"><button id="cancel">Keep editing</button><button id="save" class="primary">Approve and save</button></div></dialog>
+<script src="desktop.js"></script></html>

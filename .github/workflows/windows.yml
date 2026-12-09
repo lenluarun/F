@@ -1,0 +1,31 @@
+name: Windows installer
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build launcher and installer
+        shell: pwsh
+        run: ./build.ps1
+      - name: Install and smoke test
+        shell: pwsh
+        run: |
+          $dest = "$env:RUNNER_TEMP\FolderGate Test"
+          $setup = Get-ChildItem dist\FolderGate-Setup-*.exe
+          $p = Start-Process $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dest`"" -Wait -PassThru
+          if ($p.ExitCode) { throw "Setup failed ($($p.ExitCode))" }
+          $p = Start-Process "$dest\FolderGate.exe" -ArgumentList '--self-test' -Wait -PassThru
+          if ($p.ExitCode) { throw "Launcher self-test failed" }
+          foreach ($file in @('app\desktop.js','app\demo\qr.js','README.md','unins000.exe')) {
+            if (!(Test-Path "$dest\$file")) { throw "Missing $file" }
+          }
+          $p = Start-Process "$dest\unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
+          if ($p.ExitCode -or (Test-Path "$dest\FolderGate.exe")) { throw "Uninstall failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FolderGate-Windows-Setup
+          path: dist/FolderGate-Setup-*.exe
+          if-no-files-found: error
