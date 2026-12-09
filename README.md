@@ -1,5 +1,7 @@
 # FolderGate 1.4 for Windows
 
+<p align="center"><img src="app/demo/lenlu-groups.svg" width="92" height="106" alt="Lenlu Groups"></p>
+
 FolderGate by Lenlu Groups connects a user-approved workspace to a local editor, AI chat extension, or private HTTPS client. A Windows dialog reviews every bridge listing, read and proposed write.
 
 ## Install and open the dashboard
