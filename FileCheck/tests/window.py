@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory() as folder:
     try:
         win=wait(lambda:next((h for h,t,k in handles() if t=='Lenlu FileCheck'),None))
         click=lambda name:u.PostMessageW(next(h for h,t,k in handles(win) if t==name),0xF5,0,0)
-        assert any(t=='A digital product by Lenlu Groups' for _,t,_ in handles(win))
+        wait(lambda:any(t=='A digital product by Lenlu Groups' for _,t,_ in handles(win)))
         click('Scan folder')
         wait(lambda:any('Scan complete · 1 duplicate group' in t for h,t,k in handles(win)))
         lists=[h for h,t,k in handles(win) if 'LISTVIEW' in k.upper()]
