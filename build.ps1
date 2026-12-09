@@ -14,7 +14,7 @@ try {
     }
     if (!$IsccPath -or !(Test-Path $IsccPath)) { throw 'Install Inno Setup 6 or pass -IsccPath with the full path to ISCC.exe.' }
     New-Item -ItemType Directory -Force build,dist | Out-Null
-    & $compiler /nologo /target:winexe /platform:anycpu /reference:System.Windows.Forms.dll /win32icon:windows/FolderGate.ico /out:build/FolderGate.exe windows/Launcher.cs
+    & $compiler /nologo /target:winexe /platform:anycpu /reference:System.Windows.Forms.dll /win32icon:windows\FolderGate.ico /out:build\FolderGate.exe windows\Launcher.cs
     if ($LASTEXITCODE) { throw 'Launcher compilation failed.' }
     & $IsccPath installer/FolderGate.iss
     if ($LASTEXITCODE) { throw 'Installer compilation failed.' }

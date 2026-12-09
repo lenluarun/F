@@ -22,6 +22,10 @@ jobs:
           foreach ($file in @('app\desktop.js','app\demo\qr.js','README.md','unins000.exe')) {
             if (!(Test-Path "$dest\$file")) { throw "Missing $file" }
           }
+          python -m pip install --disable-pip-version-check playwright==1.56.0
+          if ($LASTEXITCODE) { throw "Browser test dependency installation failed" }
+          python tests/installed_ui.py "$dest\app\index.html"
+          if ($LASTEXITCODE) { throw "Installed Edge UI test failed" }
           $p = Start-Process "$dest\unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
           if ($p.ExitCode -or (Test-Path "$dest\FolderGate.exe")) { throw "Uninstall failed" }
       - uses: actions/upload-artifact@v4
