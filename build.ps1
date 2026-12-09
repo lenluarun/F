@@ -20,6 +20,8 @@ try {
     if ($LASTEXITCODE) { throw 'Local interface host compilation failed.' }
     & $compiler /nologo /target:winexe /platform:anycpu /reference:System.Windows.Forms.dll /win32icon:windows\FolderGate.ico /out:build\FolderGate.exe windows\Launcher.cs
     if ($LASTEXITCODE) { throw 'Launcher compilation failed.' }
+    & $compiler /nologo /target:exe /platform:anycpu /reference:System.Windows.Forms.dll /reference:System.Web.Extensions.dll /reference:System.Drawing.dll /out:build\FolderGateMcp.exe windows\McpHost.cs
+    if ($LASTEXITCODE) { throw 'MCP host compilation failed.' }
     & $IsccPath installer/FolderGate.iss
     if ($LASTEXITCODE) { throw 'Installer compilation failed.' }
     Get-ChildItem dist/FolderGate-Setup-*.exe | Get-FileHash -Algorithm SHA256

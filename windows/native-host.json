@@ -1,0 +1,9 @@
+{
+  "name": "com.lenlu.foldergate",
+  "description": "FolderGate approved workspace MCP",
+  "path": "FolderGateMcp.exe",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://klpjgdbhocmhlkfmafppfjieogpcbfpe/"
+  ]
+}

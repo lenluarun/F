@@ -1,0 +1,14 @@
+{
+  "dependencies": {
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.3"
+  },
+  "name": "foldergate-components",
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/mount.tsx --bundle --minify --legal-comments=eof --outfile=../app/demo/components.js"
+  }
+}

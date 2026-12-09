@@ -1,4 +1,4 @@
-#define ProductVersion "1.0.0"
+#define ProductVersion "1.1.0"
 [Setup]
 AppId={{E4325766-9268-43F1-BE3D-21F5549F406B}
 AppName=FolderGate
@@ -21,10 +21,16 @@ SolidCompression=yes
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
 [Files]
+Source: "..\build\FolderGateMcp.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\windows\native-host.json"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\extension\*"; DestDir: "{app}\extension"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "..\build\FolderGateHost.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\FolderGate.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\app\*"; DestDir: "{app}\app"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+[Registry]
+Root: HKCU; Subkey: "Software\Google\Chrome\NativeMessagingHosts\com.lenlu.foldergate"; ValueType: string; ValueName: ""; ValueData: "{app}\native-host.json"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Microsoft\Edge\NativeMessagingHosts\com.lenlu.foldergate"; ValueType: string; ValueName: ""; ValueData: "{app}\native-host.json"; Flags: uninsdeletekey
 [Icons]
 Name: "{group}\FolderGate"; Filename: "{app}\FolderGate.exe"
 Name: "{autodesktop}\FolderGate"; Filename: "{app}\FolderGate.exe"; Tasks: desktopicon

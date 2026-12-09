@@ -24,6 +24,12 @@ jobs:
           }
           python -m pip install --disable-pip-version-check playwright==1.56.0
           if ($LASTEXITCODE) { throw "Browser test dependency installation failed" }
+          python tests/mcp_transports.py "$dest"
+          if ($LASTEXITCODE) { throw "Installed MCP transport tests failed" }
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /main:BridgeChecks /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Web.Extensions.dll /out:build\BridgeChecks.exe windows\McpHost.cs tests\BridgeChecks.cs
+          if ($LASTEXITCODE) { throw "MCP test compilation failed" }
+          & .\build\BridgeChecks.exe
+          if ($LASTEXITCODE) { throw "MCP approval or filesystem test failed" }
           python tests/installed_ui.py "$dest\app\index.html"
           if ($LASTEXITCODE) { throw "Installed Edge UI test failed" }
           $p = Start-Process "$dest\unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
