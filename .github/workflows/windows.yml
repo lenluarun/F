@@ -26,6 +26,8 @@ jobs:
           if ($LASTEXITCODE) { throw "Browser test dependency installation failed" }
           python -m playwright install chromium
           if ($LASTEXITCODE) { throw "Chromium test browser installation failed" }
+          python tests/native_workspace.py "$dest"
+          if ($LASTEXITCODE) { throw "Native Windows workspace test failed" }
           python tests/host_flows.py "$dest"
           if ($LASTEXITCODE) { throw "Controller or HTTP(S) bridge test failed" }
           python tests/extension_host.py "$dest"
