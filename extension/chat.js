@@ -7,14 +7,20 @@
  let port,route=location.href,requestId=0,busy=false;
  function reset(){if(port){port.disconnect();port=null;}requestId++;busy=false;q('.run').disabled=false;q('.insert').disabled=true;q('pre').textContent='';text.value='';path.value='';status.textContent='Session ended.';}
  function syncRoute(){if(route!==location.href){reset();route=location.href;}}
- window.addEventListener('pagehide',reset);setInterval(syncRoute,500);
+ window.addEventListener('pagehide',reset);const routeTimer=setInterval(syncRoute,500);
+ chrome.storage.onChanged.addListener((changes,area)=>{
+  if(area==='local'&&changes.allowedChatSites&&!['https://chatgpt.com','https://gemini.google.com','https://grok.com'].includes(location.origin)&&!(changes.allowedChatSites.newValue||[]).includes(location.origin)){
+   reset();clearInterval(routeTimer);holder.remove();
+  }
+ });
  q('.launch').onclick=e=>{if(!e.isTrusted)return;syncRoute();section.hidden=!section.hidden;};
  chrome.runtime.onMessage.addListener(m=>{if(m?.type==='open-foldergate'){syncRoute();section.hidden=false;}});
  op.onchange=()=>q('.writing').hidden=op.value!=='write_text_file';
  q('.latest').onclick=e=>{
   if(!e.isTrusted)return;
   const selectors={'chatgpt.com':'[data-message-author-role="assistant"]','gemini.google.com':'model-response','grok.com':'[data-testid="assistant-message"],.message-bubble'};
-  const replies=[...document.querySelectorAll(selectors[location.hostname])];
+  const selector=selectors[location.hostname];
+  const replies=selector?[...document.querySelectorAll(selector)]:[];
   const last=replies.at(-1);
   const candidate=getSelection()?.toString() || (last?.querySelector('pre code')||last)?.innerText;
   if(!candidate){status.textContent='Select the proposed text in the conversation, then choose Use latest reply.';return;}

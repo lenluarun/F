@@ -99,6 +99,8 @@ internal sealed partial class Controller
             var rows=Stack(surface);
             rows.Controls.Add(Caption("Browser extension",15,true));rows.Controls.Add(Caption("Connect a Chromium browser on this PC to desktop approvals.",10));
             rows.Controls.Add(Row(Command("Install in Chrome",()=>InstallExtension("chrome"),true),Command("Install in Edge",()=>InstallExtension("edge"))));
+            rows.Controls.Add(Row(Command("Chrome · allowed AI links",()=>OpenAllowedLinks(false)),Command("Edge · allowed AI links",()=>OpenAllowedLinks(true))));
+            rows.Controls.Add(Command("Run signed-in test",OpenSignedInTest));
             rows.Controls.Add(Caption("Private HTTPS host",15,true));rows.Controls.Add(Caption("Choose a private interface and certificate to share a workspace.",10));
             rows.Controls.Add(Row(Command("Start HTTPS host",StartNetwork),Command("Copy network link",()=>{if(network==null||network.HasExited)throw new Exception("Start HTTPS sharing first.");Clipboard.SetText(networkUrl);}),Command("Stop sharing",()=>{Stop(ref network);SetNetworkState(false);status.Text="Network sharing stopped."; })));
             rows.Controls.Add(Caption("Local host",15,true));rows.Controls.Add(Command("Check connection",EnsureLocal));
@@ -112,7 +114,7 @@ internal sealed partial class Controller
             rows.Controls.Add(Caption("Browse project files and review changes on this computer.",10));
             rows.Controls.Add(Row(Command("Open workspace",()=>{ShowPage("Workspace");Browse(directory);},true),Command("View activity",()=>ShowPage("Activity"))));
             rows.Controls.Add(Caption("Connections",15,true));rows.Controls.Add(Caption("Manage AI chat access and private network sharing.",10));
-            rows.Controls.Add(Command("Manage connections",()=>ShowPage("Connections")));
+            rows.Controls.Add(Row(Command("Manage connections",()=>ShowPage("Connections")),Command("Run signed-in test",OpenSignedInTest,true)));
         }
     }
     Control Top(Control c){c.Dock=DockStyle.Top;return c;}
@@ -153,6 +155,17 @@ internal sealed partial class Controller
     void SaveFile(){Run(async()=>{string result=await Call("write_text_file",new {name=pathBox.Text,text=editor.Text});baseline=editor.Text;status.Text=result;});}
     async void LoadLog(ListBox log){
         try{var data=(object[])json.DeserializeObject(await Api("logs"));if(!log.IsDisposed){log.Items.Clear();log.Items.AddRange(data.Reverse().ToArray());}}catch(Exception e){if(!IsDisposed)status.Text=e.Message;}
+    }
+    void OpenAllowedLinks(bool edge){
+        string relative=edge?@"Microsoft\Edge\Application\msedge.exe":@"Google\Chrome\Application\chrome.exe";
+        foreach(var directory in new[]{Environment.SpecialFolder.ProgramFiles,Environment.SpecialFolder.ProgramFilesX86,Environment.SpecialFolder.LocalApplicationData}){
+            string exe=Path.Combine(Environment.GetFolderPath(directory),relative);
+            if(File.Exists(exe)){
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe,"chrome-extension://klpjgdbhocmhlkfmafppfjieogpcbfpe/sites.html"){UseShellExecute=false});
+                status.Text="Open the browser profile where FolderGate is installed.";return;
+            }
+        }
+        throw new IOException("Browser unavailable. Open FolderGate extension options in your browser.");
     }
     void InstallExtension(string browser){Run(async()=>{await Api("install",new {browser});status.Text="Enable Developer mode in Extensions, choose Load unpacked and select the opened folder.";});}
 }
