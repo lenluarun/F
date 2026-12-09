@@ -1,0 +1,28 @@
+name: Publish verified FileCheck 1.0.1
+on:
+  push:
+    branches: [release/filecheck-1.0.1]
+    paths: [.github/workflows/publish-filecheck.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Lenlu-FileCheck-Windows
+          run-id: 48317593985
+          github-token: ${{ github.token }}
+      - name: Verify and publish Windows executables
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: lenluarun/F
+        run: |
+          cat <<'SUMS' | sha256sum --check
+          77b9667c5e2ce3b92d0ef39929a73ea89495db67259c827e439ab1c941c2d8fb  FileCheck.exe
+          3265110e27a983c38008fa012eaee7e299e3b5a7ef81cab0d4700db2548c1d3b  Lenlu-FileCheck-Setup-1.0.1.exe
+          SUMS
+          gh release upload filecheck-v1.0.1 FileCheck.exe Lenlu-FileCheck-Setup-1.0.1.exe
+          gh release edit filecheck-v1.0.1 --draft=false
