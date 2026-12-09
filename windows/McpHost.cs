@@ -39,36 +39,58 @@ internal static class McpHost
     static object Get(Dictionary<string,object> obj,string name) { object v; return obj.TryGetValue(name,out v) ? v : null; }
     static object Ok(object id,object result) { return new { jsonrpc="2.0", id, result }; }
     static object Error(object id,int code,string message) { return new { jsonrpc="2.0", id, error=new {code,message} }; }
-    static object ToolResult(object id,string text,bool failed) { return Ok(id,new {content=new[]{new {type="text",text}},isError=failed}); }
+    static string currentTool;
+    static void Audit(bool failed){
+        try{
+            string d=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"Lenlu Groups","FolderGate");
+            Directory.CreateDirectory(d);string f=Path.Combine(d,"mcp.log");
+            using(var m=new System.Threading.Mutex(false,@"Local\FolderGateLog")){
+                if(!m.WaitOne(500))return;
+                try{if(File.Exists(f)&&new FileInfo(f).Length>524288)File.WriteAllText(f,"");
+                    File.AppendAllText(f,DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")+" "+source+" "+currentTool+(failed?" declined or failed":" approved")+Environment.NewLine);}
+                finally{m.ReleaseMutex();}
+            }
+        }catch(IOException){}catch(UnauthorizedAccessException){}catch(System.Threading.AbandonedMutexException){}
+    }
+    static object ToolResult(object id,string text,bool failed) { Audit(failed);return Ok(id,new {content=new[]{new {type="text",text}},isError=failed}); }
     static object Definition(string name) {
         var properties = new Dictionary<string,object>();
-        if(name!="list_directory") properties["name"]=new {type="string",description="Filename in the selected folder, including extension"};
+        if(name=="list_directory") properties["directory"]=new {type="string",description="Optional workspace-relative subfolder"};
+        if(name!="list_directory") properties["name"]=new {type="string",description="Workspace-relative filename, including extension"};
         if(name=="write_text_file") properties["text"]=new {type="string",description="Complete proposed UTF-8 text"};
         return new { name, description=name=="list_directory"?"List up to 200 supported filenames in the user-selected directory after approval.":
             name=="read_text_file"?"Read one approved text file, up to 64 KiB.":"Create or replace one UTF-8 text file after desktop review.",
-            inputSchema=new {type="object",properties,required=properties.Keys.ToArray(),additionalProperties=false},
+            inputSchema=new {type="object",properties,required=name=="list_directory"?new string[0]:properties.Keys.ToArray(),additionalProperties=false},
             annotations=new {readOnlyHint=name!="write_text_file",destructiveHint=name=="write_text_file",openWorldHint=false} };
     }
-    static bool SafeName(string name) {
+    static bool SafePart(string name) {
         return !String.IsNullOrWhiteSpace(name) && name.Length<=180 && name==name.Trim() &&
             !name.EndsWith(".") && name.IndexOfAny(Path.GetInvalidFileNameChars())<0 && !BadName.IsMatch(name) &&
-            !name.Any(c=>Char.IsControl(c)||Char.GetUnicodeCategory(c)==System.Globalization.UnicodeCategory.Format) &&
-            Extensions.Contains(Path.GetExtension(name));
+            !name.Any(c=>Char.IsControl(c)||Char.GetUnicodeCategory(c)==System.Globalization.UnicodeCategory.Format) && !new[]{"node_modules","__pycache__"}.Contains(name,StringComparer.OrdinalIgnoreCase);
     }
     static void ChooseWorkspace() {
         if(workspace!=null) return;
-        using(var owner=new Form {TopMost=true,ShowInTaskbar=false,Opacity=0})
-        using(var picker=new FolderBrowserDialog {Description="FolderGate — choose one trusted project folder for this MCP session.",ShowNewFolderButton=false}) {
-            owner.Show();
-            if(picker.ShowDialog(owner)!=DialogResult.OK) throw new OperationCanceledException("Folder selection cancelled.");
-            string path=Path.GetFullPath(picker.SelectedPath).TrimEnd('\\');
+        using(var owner=new Form {Text="FolderGate · Choose workspace",Width=550,Height=224,StartPosition=FormStartPosition.CenterScreen,TopMost=true})
+        using(var picker=new FolderBrowserDialog {Description="Choose one trusted project folder",ShowNewFolderButton=false}) {
+            var pathBox=new TextBox{Width=394};
+            var browse=new Button{Text="Browse…",AutoSize=true};
+            var writes=new CheckBox{Text="Allow individual write requests (desktop review required)",AutoSize=true};
+            var confirm=new Button{Text="Use folder",AutoSize=true,DialogResult=DialogResult.OK};
+            var cancel=new Button{Text="Cancel",DialogResult=DialogResult.Cancel};
+            var panel=new FlowLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(12)};
+            var label=new Label{Text="Choose the workspace for "+source+" and its subfolders.",Width=490,Height=30};
+            panel.Controls.Add(label);panel.Controls.Add(pathBox);panel.Controls.Add(browse);panel.Controls.Add(writes);panel.SetFlowBreak(writes,true);
+            panel.Controls.Add(confirm);panel.Controls.Add(cancel);owner.Controls.Add(panel);owner.CancelButton=cancel;
+            browse.Click+=(s,e)=>{if(picker.ShowDialog(owner)==DialogResult.OK)pathBox.Text=picker.SelectedPath;};
+            if(owner.ShowDialog()!=DialogResult.OK)throw new OperationCanceledException("Cancelled.");
+            if(!Path.IsPathRooted(pathBox.Text)||!Directory.Exists(pathBox.Text))throw new IOException("Choose an existing project directory.");
+            string path=Path.GetFullPath(pathBox.Text).TrimEnd('\\');
             string[] protectedFolders={Environment.GetFolderPath(Environment.SpecialFolder.Windows),Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
                 Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)};
             if(path.StartsWith(@"\\") || path.Length<=3 || protectedFolders.Any(p=>!String.IsNullOrEmpty(p) && (String.Equals(p,path,StringComparison.OrdinalIgnoreCase) || path.StartsWith(p+"\\",StringComparison.OrdinalIgnoreCase))))
                 throw new IOException("Choose a project folder outside system and application directories.");
-            allowWrites=MessageBox.Show(owner,"Allow this client to request edits to text files in "+path+"? Each proposed change still requires your approval. Choose No for a read-only session.",
-                "FolderGate · Session permissions",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+            allowWrites=writes.Checked;
             workspace=path;
         }
     }
@@ -109,19 +131,31 @@ internal static class McpHost
     static string Execute(string tool,Dictionary<string,object> args) {
         string name=Get(args,"name") as string, next=Get(args,"text") as string;
         if(!Tools.Contains(tool)) throw new IOException("Unknown tool.");
-        if(args.Count!=(tool=="list_directory"?0:tool=="read_text_file"?1:2) || (tool!="list_directory" && !SafeName(name)))
-            throw new IOException("Use a single .txt, .md or .csv filename in the chosen directory.");
+        bool listing=tool=="list_directory";
+        if(listing)name=Get(args,"directory") as string ?? "";
+        string[] parts=String.IsNullOrEmpty(name)?new string[0]:name.Replace('\\','/').Split('/');
+        if(parts.Length>16 || parts.Any(p=>!SafePart(p)) || (listing?args.Keys.Any(k=>k!="directory"):args.Count!=(tool=="read_text_file"?1:2)||parts.Length==0||!Extensions.Contains(Path.GetExtension(parts.Last()))))
+            throw new IOException("Use a workspace-relative path to a supported .txt, .md or .csv file or subfolder.");
         if(tool=="write_text_file" && (next==null || Utf8.GetByteCount(next)>FileLimit)) throw new IOException("Supply at most 64 KiB of UTF-8 text.");
         if(tool=="write_text_file") Decode(Utf8.GetBytes(next));
         ChooseWorkspace();
         if(tool=="write_text_file" && !allowWrites) throw new IOException("This session is read only. End the session to choose new permissions.");
-        using(var directory=CreateFile(workspace,0x80,3,IntPtr.Zero,3,0x02200000,IntPtr.Zero)) {
-            CheckHandle(directory,workspace,true);
-            if(tool=="list_directory") {
-                if(!review("Share supported filenames?",workspace,"The client will receive up to 200 filenames directly inside this folder.")) throw new OperationCanceledException("Denied.");
-                return Json.Serialize(Directory.EnumerateFiles(workspace).Where(p=>SafeName(Path.GetFileName(p)) && (File.GetAttributes(p)&(FileAttributes.Hidden|FileAttributes.System|FileAttributes.ReparsePoint))==0).Select(Path.GetFileName).Take(200).ToArray());
+        var locks=new Stack<SafeFileHandle>();
+        try {
+            string parent=workspace;
+            for(int depth=0; depth<= (listing?parts.Length:parts.Length-1); depth++) {
+                if(depth>0)parent=Path.Combine(parent,parts[depth-1]);
+                var handle=CreateFile(parent,0x80,3,IntPtr.Zero,3,0x02200000,IntPtr.Zero);
+                locks.Push(handle);CheckHandle(handle,parent,true);
             }
-            string path=Path.Combine(workspace,name);
+            if(listing) {
+                if(!review("Share directory entries?",parent,"Share up to 200 supported files and folders. Folder names end with /."))throw new OperationCanceledException("Denied.");
+                var entries=Directory.EnumerateFileSystemEntries(parent).Where(p=>SafePart(Path.GetFileName(p)) && (File.GetAttributes(p)&(FileAttributes.Hidden|FileAttributes.System|FileAttributes.ReparsePoint))==0)
+                    .Where(p=>Directory.Exists(p)||Extensions.Contains(Path.GetExtension(p))).Take(200)
+                    .Select(p=>String.Join("/",parts.Concat(new[]{Path.GetFileName(p)}))+(Directory.Exists(p)?"/":"")).ToArray();
+                return Json.Serialize(entries);
+            }
+            string path=Path.Combine(parent,parts.Last());
             bool exists=File.Exists(path);
             if(!exists && tool=="read_text_file") throw new IOException("File unavailable.");
             byte[] previous=exists?ReadBytes(path):null;
@@ -133,14 +167,14 @@ internal static class McpHost
             string preview=(exists?"CURRENT TEXT\r\n"+old:"NEW FILE")+"\r\n\r\nPROPOSED TEXT\r\n"+next;
             if(!review(exists?"Replace this file?":"Create this file?",path,preview)) throw new OperationCanceledException("Denied.");
             if(exists && !ReadBytes(path).SequenceEqual(previous)) throw new IOException("The file changed during review. Request a new review.");
-            string temp=Path.Combine(workspace,".foldergate-"+Guid.NewGuid().ToString("N")+".tmp");
+            string temp=Path.Combine(parent,".foldergate-"+Guid.NewGuid().ToString("N")+".tmp");
             using(var file=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
                 byte[] bytes=Utf8.GetBytes(next);file.Write(bytes,0,bytes.Length);file.Flush(true);
             }
             try { if(exists) File.Replace(temp,path,null);else File.Move(temp,path); }
             finally { if(File.Exists(temp)) File.Delete(temp); }
             return "Saved "+name;
-        }
+        } finally {while(locks.Count>0)locks.Pop().Dispose();}
     }
     static object Dispatch(Dictionary<string,object> request) {
         object id=Get(request,"id");
@@ -153,12 +187,13 @@ internal static class McpHost
             string offered=Get(args,"protocolVersion") as string;
             string version=new[]{"2024-11-05","2025-03-26","2025-06-18","2025-11-25"}.Contains(offered)?offered:"2025-11-25";
             initialized=true;ready=false;
-            return Ok(id,new {protocolVersion=version,capabilities=new {tools=new {listChanged=false}},serverInfo=new {name="FolderGate",version="1.1.0"}});
+            return Ok(id,new {protocolVersion=version,capabilities=new {tools=new {listChanged=false}},serverInfo=new {name="FolderGate",version="1.2.0"}});
         }
         if(method=="ping") return Ok(id,new Dictionary<string,object>());
         if(!ready) return Error(id,-32002,"Initialize the session first");
         if(method=="tools/list") return Ok(id,new {tools=Tools.Select(Definition).ToArray()});
         if(method=="tools/call") {
+            currentTool=Tools.Contains(Get(args,"name") as string)?(string)Get(args,"name"):"unknown tool";
             try{return ToolResult(id,Execute(Get(args,"name") as string,Map(Get(args,"arguments"))),false);}
             catch(OperationCanceledException){return ToolResult(id,"Desktop user denied or cancelled the request.",true);}
             catch(DecoderFallbackException){return ToolResult(id,"The file is not valid UTF-8.",true);}
@@ -180,7 +215,7 @@ internal static class McpHost
     }
     [STAThread] public static int Main(string[] args) {
         bool native=args.Length>0 && args[0].StartsWith("chrome-extension://",StringComparison.Ordinal);
-        source=native?"FolderGate browser extension":"Local MCP client";
+        source=native?"FolderGate browser extension":args.Contains("--network")?"Private HTTPS network client":"Local MCP client";
         Application.EnableVisualStyles();
         using(Stream input=Console.OpenStandardInput(), output=Console.OpenStandardOutput()) {
             try {

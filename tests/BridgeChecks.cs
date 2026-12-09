@@ -29,6 +29,10 @@ class BridgeChecks
             Set("allowWrites",true);Call("write_text_file","notes.md","initial");
             Require(Call("read_text_file","notes.md")=="initial","read");
             Require(Call("list_directory").Contains("notes.md"),"list");
+            Directory.CreateDirectory(Path.Combine(folder,"drafts"));
+            Call("write_text_file","drafts/nested.md","nested");
+            Require(Call("read_text_file","drafts/nested.md")=="nested","nested read");
+            Denied(()=>Call("write_text_file","drafts/../blocked.md","bad"));
             approved=false;Denied(()=>Call("write_text_file","notes.md","bad"));Denied(()=>Call("read_text_file","notes.md"));
             approved=true;Require(Call("read_text_file","notes.md")=="initial","denied write changed file");
             Call("write_text_file","notes.md","approved");Require(Call("read_text_file","notes.md")=="approved","replace");

@@ -1,4 +1,4 @@
-#define ProductVersion "1.1.0"
+#define ProductVersion "1.2.0"
 [Setup]
 AppId={{E4325766-9268-43F1-BE3D-21F5549F406B}
 AppName=FolderGate

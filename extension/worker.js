@@ -17,5 +17,31 @@ async function openPanel(tab, selected) {
   try {await chrome.tabs.create({url:chrome.runtime.getURL('panel.html')+'#'+key});}
   catch(error){await chrome.storage.session.remove(key);throw error;}
 }
-chrome.action.onClicked.addListener(tab=>openPanel(tab));
+chrome.action.onClicked.addListener(async tab=>{
+ if(sites.some(s=>tab.url?.startsWith(s+'/'))){
+  try{await chrome.tabs.sendMessage(tab.id,{type:'open-foldergate'});return;}catch{}
+ }
+ await openPanel(tab);
+});
 chrome.contextMenus.onClicked.addListener((info,tab)=>{if(info.menuItemId==='review')openPanel(tab,info.selectionText);});
+
+chrome.runtime.onConnect.addListener(client=>{
+ if(client.name!=='foldergate-chat' || !client.sender?.tab || client.sender.frameId!==0 || !sites.includes(client.sender.origin))return;
+ let native,ready=false,awaiting,seq=0;
+ function finish(error,text){if(!awaiting)return;const id=awaiting.id;awaiting=null;client.postMessage({id,error,text});}
+ function send(){native.postMessage({jsonrpc:'2.0',method:'tools/call',id:++seq,params:{name:awaiting.name,arguments:awaiting.arguments}});}
+ client.onDisconnect.addListener(()=>{awaiting=null;native?.disconnect();});
+ client.onMessage.addListener(m=>{
+  if(awaiting||!['list_directory','read_text_file','write_text_file'].includes(m.name))return;
+  awaiting=m;
+  if(ready){send();return;}
+  native=chrome.runtime.connectNative('com.lenlu.foldergate');
+  native.onDisconnect.addListener(()=>{const reason=chrome.runtime.lastError?.message;native=null;ready=false;finish(reason||'Native host disconnected.');});
+  native.onMessage.addListener(r=>{
+   if(r.error){finish(r.error.message);return;}
+   if(!ready){ready=true;native.postMessage({jsonrpc:'2.0',method:'notifications/initialized'});send();return;}
+   const text=r.result?.content?.[0]?.text??'';finish(r.result?.isError?text:null,r.result?.isError?'':text);
+  });
+  native.postMessage({jsonrpc:'2.0',id:++seq,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'FolderGate in-chat',version:'1.2.0'}}});
+ });
+});

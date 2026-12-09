@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "FolderGate for Web AI",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Review local MCP file requests from a web conversation.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwtI3rxJTPT3wzLc2EtcXcokOwJ/jkh9YNwPfHH+icM2xJSQzolgvaRdE1pDeQrjN/cArDoAy6aYlS0jxvwllj5lUBQLX6RRQIcT482/xTQ9xyerOaVOr4pdCdx5GyCxszUV7buwumAApdDUoTE14hdBgMJybxMfEH4HelybUC7YqK2YmXTqDmSJIrPA721S5x36XAYxl+o413HiAk+BC5Un81DEgrnOsOnc7q8YCPqIytlvQaLz7lxfu/tcDsYpKhvkRW13kY5SpuJetXtQ8wGsNgHDBw/CGjAGrSXTvZVQ7Jl5So7m4s3rtsG20m8DinKfO0eOoBYbTFPWzAWeuZwIDAQAB",
   "permissions": [
@@ -19,5 +19,18 @@
   },
   "icons": {
     "128": "icon.png"
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://gemini.google.com/*",
+        "https://grok.com/*"
+      ],
+      "js": [
+        "chat.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
 }
