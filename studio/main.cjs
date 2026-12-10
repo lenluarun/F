@@ -13,6 +13,10 @@ const fs = require("node:fs"),
   crypto = require("node:crypto");
 const { Readable } = require("node:stream");
 const dgram = require("node:dgram");
+const { Lighting, localInterfaces } = require("./artnet.cjs");
+const lighting = new Lighting((event, ...args) =>
+  desk?.webContents.send(event, ...args),
+);
 const { pathToFileURL } = require("node:url");
 const types = {
   mp4: "video/mp4",
@@ -36,7 +40,9 @@ let desk,
   osc,
   screenId,
   dirty = false,
-  quitting = false;
+  capturePending = false,
+  quitting = false,
+  videoInputs = false;
 const deskURL = pathToFileURL(path.join(__dirname, "index.html")).href;
 const stageURL = pathToFileURL(path.join(__dirname, "output.html")).href;
 protocol.registerSchemesAsPrivileged([
@@ -88,14 +94,12 @@ function safeWindow(w, allowedURL) {
   w.webContents.on("will-attach-webview", (e) => e.preventDefault());
 }
 function displays() {
-  return screen
-    .getAllDisplays()
-    .map((d, i) => ({
-      id: d.id,
-      label: d.label || "Display " + (i + 1),
-      width: d.size.width,
-      height: d.size.height,
-    }));
+  return screen.getAllDisplays().map((d, i) => ({
+    id: d.id,
+    label: d.label || "Display " + (i + 1),
+    width: d.size.width,
+    height: d.size.height,
+  }));
 }
 function bounds() {
   return (
@@ -217,11 +221,19 @@ async function atomicSave(target, data) {
 }
 app.whenReady().then(() => {
   protocol.handle("stage-media", mediaResponse);
-  session.defaultSession.setPermissionRequestHandler((wc, p, cb) =>
-    cb(wc === desk?.webContents && p === "midi"),
-  );
+  session.defaultSession.setPermissionRequestHandler((wc, p, cb, details) => {
+    const camera =
+      p === "media" &&
+      videoInputs &&
+      details.mediaTypes?.length &&
+      details.mediaTypes.every((t) => t === "video");
+    cb(wc === desk?.webContents && (p === "midi" || !!camera));
+  });
   session.defaultSession.setPermissionCheckHandler(
-    (wc, p) => wc === desk?.webContents && p === "midi",
+    (wc, p, origin, details) =>
+      wc === desk?.webContents &&
+      (p === "midi" ||
+        (p === "media" && videoInputs && details.mediaType !== "audio")),
   );
   desk = new BrowserWindow({
     title: "Lenlu Stageworks",
@@ -310,7 +322,11 @@ app.whenReady().then(() => {
           }
       rewriteShow(show, (c) => {
         if (!ids.has(c.file)) throw Error("Unregistered media reference.");
-        return { file: path.relative(parent, copied.get(c.file) || c.file) };
+        return {
+          file: path.relative(parent, copied.get(c.file) || c.file),
+          inPoint: c.inPoint,
+          outPoint: c.outPoint,
+        };
       });
       await atomicSave(r.filePath, JSON.stringify(show, null, 2));
       return path.basename(r.filePath);
@@ -331,7 +347,11 @@ app.whenReady().then(() => {
       JSON.parse(await fsp.readFile(file, "utf8")),
       (c) => {
         if (!localPath(c.file)) throw Error("Invalid media path.");
-        return register(path.resolve(path.dirname(file), c.file));
+        return {
+          ...register(path.resolve(path.dirname(file), c.file)),
+          inPoint: c.inPoint,
+          outPoint: c.outPoint,
+        };
       },
     );
     return { name: path.basename(file), show };
@@ -360,17 +380,27 @@ app.whenReady().then(() => {
       output.setFullScreen(true);
     }
   });
+  trusted("camera", (value) => {
+    videoInputs = value === true;
+    return videoInputs;
+  });
+  trusted("interfaces", localInterfaces);
+  trusted("lighting", (config) => lighting.configure(config));
+  trusted("pixels", (rgb) => lighting.pixels(rgb));
   trusted("osc", listenOSC);
-  trusted("dirty", (value) => {
+  trusted("dirty", (value, capture) => {
+    capturePending = Boolean(capture);
     dirty = Boolean(value);
   });
   desk.on("close", (e) => {
     if (
-      dirty &&
+      (dirty || capturePending) &&
       !quitting &&
       dialog.showMessageBoxSync(desk, {
         type: "question",
-        message: "Close without saving this show?",
+        message: capturePending
+          ? "Close and discard the current recording and any unsaved show changes?"
+          : "Close without saving this show?",
         buttons: ["Keep working", "Discard changes"],
         defaultId: 0,
         cancelId: 0,
@@ -384,6 +414,7 @@ app.whenReady().then(() => {
   });
   desk.on("closed", () => {
     desk = null;
+    lighting.close();
     stopOSC();
   });
   desk.loadURL(deskURL);

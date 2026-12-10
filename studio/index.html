@@ -110,6 +110,7 @@
           <h2>Clip launcher</h2>
           <span class="muted">1–8 launch columns</span><span class="push"></span
           ><button id="import">＋ Import media</button
+          ><button id="liveInput">Live input…</button
           ><button id="add">＋ Layer</button
           ><button id="remove">Remove layer</button>
         </div>
@@ -132,7 +133,8 @@
           </div>
           <div id="sources"></div>
           <div class="libfoot">
-            <span id="selection"></span
+            <span id="selection"></span><span class="push"></span
+            ><button id="previewClip">Preview / trim…</button
             ><button id="clearClip">Clear slot</button>
           </div>
         </div>
@@ -169,7 +171,8 @@
               B</label
             ><label class="meter"
               >Audio <meter id="meter" min="0" max="1" value="0"></meter></label
-            ><button id="settings">Output &amp; control…</button>
+            ><button id="settings">Output &amp; control…</button
+            ><button id="lighting">Lighting…</button>
           </div>
         </div>
       </section>
@@ -177,8 +180,84 @@
     <footer>
       <img src="assets/lenlu.svg" alt="Lenlu Groups" /><span
         >A digital product by Lenlu Groups</span
-      ><span class="push"></span><span id="status" role="status">Ready</span>
+      ><button id="guide">Quick guide</button><span class="push"></span
+      ><span id="status" role="status">Ready</span>
     </footer>
+    <dialog id="inputs">
+      <div class="bar">
+        <h2>Live video input</h2>
+        <span class="push"></span><button id="closeInputs">Close</button>
+      </div>
+      <div class="inner">
+        <label
+          >Video device
+          <select id="videoDevice"></select
+        ></label>
+        <p>
+          Use a webcam or a capture card that Windows exposes as a camera. Video
+          is mixed on this computer.
+        </p>
+        <div class="buttons">
+          <button id="useInput" class="accent">Start in slot</button
+          ><button id="stopInputs">Stop all cameras</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="preview">
+      <div class="bar">
+        <h2 id="previewTitle">Clip preview</h2>
+        <span class="push"></span><button id="closePreview">Close</button>
+      </div>
+      <div class="inner">
+        <div id="cueScreen"></div>
+        <p id="cueHint"></p>
+        <div id="trim">
+          <label
+            >In (seconds)
+            <input id="inPoint" type="number" min="0" step=".01" value="0"
+          /></label>
+          <label
+            >Out (seconds)
+            <input
+              id="outPoint"
+              type="number"
+              min="0"
+              step=".01"
+              placeholder="End of clip"
+          /></label>
+          <button id="saveTrim">Apply range</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="help">
+      <div class="bar">
+        <h2>Quick guide</h2>
+        <span class="push"></span><button id="closeGuide">Done</button>
+      </div>
+      <div class="inner help">
+        <h3>Build a layer</h3>
+        <p>
+          Pick an empty slot, then import a local file, start a live input or
+          choose an animation. Higher rows appear in front.
+        </p>
+        <h3>Cue the next look</h3>
+        <p>
+          Click a clip or press 1–8 for a whole column. Shift-click selects a
+          clip for preview or trimming. Switch decks to prepare more cues while
+          the current layers play.
+        </p>
+        <h3>Send it to the stage</h3>
+        <p>
+          Choose your projector under Output &amp; control. Open output sends it
+          the program. Esc closes the output. B toggles blackout.
+        </p>
+        <h3>Take the show with you</h3>
+        <p>
+          Collect media saves the show and copies its files alongside it. Keep
+          both together when moving to another computer.
+        </p>
+      </div>
+    </dialog>
     <dialog id="rename">
       <form method="dialog" class="inner">
         <h2>Rename deck</h2>
@@ -188,6 +267,46 @@
           ><button formnovalidate value="cancel">Cancel</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="art">
+      <div class="bar">
+        <h2>Art-Net lighting</h2>
+        <span class="push"></span><button id="closeArt">Close</button>
+      </div>
+      <div class="inner">
+        <label
+          >Mode<select id="artMode">
+            <option value="off">Off</option>
+            <option value="input">DMX control input</option>
+            <option value="output">RGB strip output</option>
+          </select></label
+        >
+        <label
+          >Universe (0-based)<input
+            type="number"
+            id="universe"
+            min="0"
+            max="32767"
+            value="0"
+        /></label>
+        <label id="bindLabel"
+          >Listen on<select id="bindAddress"></select
+        ></label>
+        <label id="targetLabel"
+          >Destination IPv4<input id="targetIP" placeholder="192.168.1.50"
+        /></label>
+        <label id="countLabel"
+          >RGB pixel count<input
+            type="number"
+            id="pixels"
+            min="1"
+            max="170"
+            value="16"
+        /></label>
+        <p id="artHint"></p>
+        <button id="applyArt">Apply</button
+        ><span id="artStatus" role="status">Off</span>
+      </div>
     </dialog>
     <dialog id="config">
       <div class="bar">
@@ -216,11 +335,16 @@
             value="7000" /></label
         ><button id="osc">Enable OSC</button
         ><button id="midi">Enable MIDI</button>
+        <label
+          >Follow MIDI beat clock <input type="checkbox" id="clockSync"
+        /></label>
         <p>MIDI notes 36–43 launch columns. CC 7 adjusts master level.</p>
       </div>
     </dialog>
     <script src="show.js"></script>
     <script src="engine.js"></script>
     <script src="app.js"></script>
+    <script src="inputs.js"></script>
+    <script src="lighting.js"></script>
   </body>
 </html>

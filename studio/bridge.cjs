@@ -3,6 +3,10 @@ if (location.pathname.endsWith("/index.html")) {
   const api = {};
   for (const name of [
     "pick",
+    "interfaces",
+    "lighting",
+    "pixels",
+    "camera",
     "load",
     "save",
     "snapshot",
@@ -12,6 +16,10 @@ if (location.pathname.endsWith("/index.html")) {
     "dirty",
   ])
     api[name] = (...args) => ipcRenderer.invoke(name, ...args);
+  api.onLevels = (fn) =>
+    ipcRenderer.on("lighting-levels", (_e, levels) => fn(levels));
+  api.onLightingError = (fn) =>
+    ipcRenderer.on("lighting-error", (_e, msg) => fn(msg));
   api.onOSC = (fn) => ipcRenderer.on("osc", (_e, a, v) => fn(a, v));
   api.onOSCError = (fn) => ipcRenderer.on("osc-error", (_e, v) => fn(v));
   api.onOutputClosed = (fn) => ipcRenderer.on("output-closed", () => fn());

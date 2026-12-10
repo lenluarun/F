@@ -12,6 +12,7 @@ const act = (id, fn) =>
       say(err.message, true);
     }
   });
+let cameraEnabled = false;
 const mixer = new Mixer($("program"), say);
 const thumbs = {},
   pending = new Map(),
@@ -37,7 +38,7 @@ function mark(value = true) {
   dirty = value;
   $("showName").textContent = title + (dirty ? " •" : "");
   window.stage
-    .dirty(dirty || !!rec || savingCapture)
+    .dirty(dirty, !!rec || savingCapture)
     .catch((e) => say(e.message, true));
 }
 function el(type, name, content) {
@@ -61,6 +62,10 @@ function cancel(l) {
 function start(l, i) {
   cancel(l);
   if (!l.clips[i]) return;
+  if (l.clips[i].kind === "camera" && !cameraEnabled) {
+    say("Open Live input and start the video device for this session.", true);
+    return;
+  }
   l.active = i;
   mixer.launch(l, l.clips[i], show.fade);
 }
@@ -185,6 +190,8 @@ function deck() {
     (si + 1) +
     (pending.has(layer()) ? "  ·  Cue queued" : "");
   $("clearClip").disabled = !layer().clips[slot()];
+  $("previewClip").disabled =
+    !layer().clips[slot()] || layer().clips[slot()].kind === "camera";
   $("add").disabled = show.layers.length >= 8;
   $("remove").disabled = show.layers.length === 1;
 }
@@ -233,8 +240,9 @@ function showUI() {
 }
 function install(data, name) {
   for (const l of pending.keys()) cancel(l);
+  const restored = normalize(data);
   mixer.clear();
-  show = normalize(data);
+  show = restored;
   title = name;
   li = 0;
   si = 0;
@@ -242,7 +250,10 @@ function install(data, name) {
   epoch = performance.now();
   taps.length = 0;
   for (const l of show.layers)
-    if (l.active >= 0) mixer.launch(l, l.clips[l.active], 0);
+    if (l.active >= 0) {
+      if (l.clips[l.active].kind === "camera") l.active = -1;
+      else mixer.launch(l, l.clips[l.active], 0);
+    }
   mark(false);
   showUI();
   cornerFields();
@@ -734,9 +745,55 @@ stage.onOSC((addr, v) => {
   if (addr === "/stage/master") master(v);
   if (addr === "/stage/blackout") blackout(v !== 0);
 });
+let clockInput = null,
+  clockTicks = 0,
+  clockStart = 0,
+  beatCount = 0,
+  lastPulse = 0;
+function midiTiming(id, code, t) {
+  if (!$("clockSync").checked) return;
+  if (code === 0xfa || t - lastPulse > 1500) {
+    clockInput = id;
+    clockTicks = 0;
+    clockStart = 0;
+    beatCount = 0;
+  }
+  if (clockInput === null) clockInput = id;
+  if (id !== clockInput) return;
+  if (code === 0xfc) {
+    clockStart = 0;
+    clockTicks = 0;
+    beatCount = 0;
+    clockInput = null;
+    return;
+  }
+  if (code !== 0xf8) return;
+  lastPulse = t;
+  if (clockTicks === 0) {
+    if (clockStart) {
+      const bpm = 60000 / (t - clockStart);
+      if (bpm >= 30 && bpm <= 300) {
+        const rounded = Math.round(bpm * 10) / 10;
+        if (show.bpm !== rounded) {
+          show.bpm = rounded;
+          $("bpm").value = rounded;
+          mark();
+        }
+      }
+    }
+    if (beatCount % 4 === 0) epoch = t;
+    clockStart = t;
+    beatCount++;
+  }
+  clockTicks = (clockTicks + 1) % 24;
+}
 function hookMidi() {
   for (const input of midi.inputs.values())
-    input.onmidimessage = ({ data: [type, n, v] }) => {
+    input.onmidimessage = ({ data: [type, n, v], timeStamp }) => {
+      if ([0xf8, 0xfa, 0xfc].includes(type)) {
+        midiTiming(input.id, type, timeStamp);
+        return;
+      }
       if ((type & 240) === 144 && v > 0 && n >= 36 && n <= 43)
         launchColumn(n - 36);
       if ((type & 240) === 176 && n === 7) master(v / 127);

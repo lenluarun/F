@@ -441,3 +441,35 @@ footer img {
 #rename {
   width: 310px;
 }
+#preview {
+  width: 550px;
+}
+#cueScreen {
+  display: grid;
+  place-items: center;
+  background: #0b0d11;
+  min-height: 96px;
+}
+#cueScreen :is(video, canvas, img) {
+  max-height: 35vh;
+  max-width: 100%;
+}
+#cueScreen audio {
+  width: 100%;
+}
+#trim:not([hidden]) {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#trim input {
+  width: 80px;
+}
+dialog [hidden] {
+  display: none !important;
+}
+#artStatus {
+  font: 12px monospace;
+  color: #bfeba2;
+}

@@ -15,10 +15,12 @@ const assert = require("node:assert/strict"),
   const app = await _electron.launch({
     executablePath: process.argv[2],
     args: [
-      ...(process.platform === "linux" ? ["--ozone-platform=headless"] : []),
+      ...(process.platform === "linux"
+        ? ["--ozone-platform=headless", "--no-sandbox"]
+        : []),
       "--user-data-dir=" + profile,
       "--disable-gpu",
-      "--no-sandbox",
+      "--use-fake-device-for-media-stream",
     ],
     timeout: 45000,
   });
@@ -62,6 +64,16 @@ const assert = require("node:assert/strict"),
     await wait(
       () => show.layers[0].active === 2 && show.layers[1].active === 2,
     );
+    await click("guide");
+    await wait(() => document.querySelector("#help").open);
+    await click("closeGuide");
+    await desk.evaluate(() => {
+      document.getElementById("clockSync").checked = true;
+      midiTiming("test", 0xfa, 1000);
+      for (let i = 0; i < 49; i++) midiTiming("test", 0xf8, 1000 + i * 25);
+      document.getElementById("clockSync").checked = false;
+    });
+    await wait(() => show.bpm === 100);
     await click("addBank");
     await wait(() => show.bank === 1 && show.banks.length === 2);
     await desk.locator(".preset").first().click();
@@ -85,6 +97,26 @@ const assert = require("node:assert/strict"),
     await click("blackout");
     await click("add");
     await wait(() => show.layers.length === 4);
+    await click("liveInput");
+    await click("useInput");
+    await wait(
+      () =>
+        mixer.media(layer())?.videoWidth > 0 &&
+        mixer.tracks.get(layer()).now.clip.kind === "camera",
+    );
+    await desk.evaluate(
+      () =>
+        (window.testCameraTrack = mixer
+          .media(layer())
+          .srcObject.getVideoTracks()[0]),
+    );
+    await click("liveInput");
+    await click("stopInputs");
+    await wait(
+      () =>
+        window.testCameraTrack.readyState === "ended" && layer().active === -1,
+    );
+    console.log("Synthetic camera frames received and device released");
     await source(movie);
     await click("import");
     await wait(
@@ -112,6 +144,17 @@ const assert = require("node:assert/strict"),
     });
     assert.ok(audio, "Imported movie has audible mixed samples");
     console.log("Real video decoded and mixed audio detected");
+    await click("previewClip");
+    await wait(() => Number.isFinite(previewMedia?.duration));
+    await desk.locator("#inPoint").fill("0.2");
+    await desk.locator("#outPoint").fill("0.9");
+    await click("saveTrim");
+    await wait(
+      () =>
+        layer().clips[0].inPoint === 0.2 &&
+        mixer.media(layer()).currentTime >= 0.2 &&
+        mixer.media(layer()).currentTime < 0.9,
+    );
     await destination(png);
     await click("shot");
     await wait(
@@ -156,6 +199,64 @@ const assert = require("node:assert/strict"),
     await desk.evaluate(() => out.close());
     await wait(() => out === null);
     console.log("OSC, fullscreen output pixels and corner pin verified");
+    await click("lighting");
+    await desk.selectOption("#artMode", "input");
+    await click("applyArt");
+    await wait(() => artMode === "input");
+    const input = Buffer.alloc(22);
+    input.write("Art-Net");
+    input.writeUInt16LE(0x5000, 8);
+    input.writeUInt16BE(14, 10);
+    input.writeUInt16BE(4, 16);
+    input.set([180, 160, 0, 0], 18);
+    const sourceDMX = dgram.createSocket("udp4");
+    await new Promise((resolve, reject) =>
+      sourceDMX.send(input, 6454, "127.0.0.1", (e) =>
+        e ? reject(e) : resolve(),
+      ),
+    );
+    sourceDMX.close();
+    await wait(() => show.master === 180 / 255 && show.cross === 160 / 255);
+    await desk.selectOption("#artMode", "off");
+    await click("applyArt");
+    await wait(
+      () => artMode === "off" && !document.getElementById("applyArt").disabled,
+    );
+    const fixture = dgram.createSocket("udp4");
+    try {
+      await new Promise((resolve, reject) => {
+        fixture.once("error", reject);
+        fixture.bind(6454, "127.0.0.1", resolve);
+      });
+      await desk.selectOption("#artMode", "output");
+      await desk.locator("#targetIP").fill("127.0.0.1");
+      await desk.locator("#pixels").fill("4");
+      const received = new Promise((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(Error("Art-Net output timed out")),
+          7000,
+        );
+        fixture.once("message", (b) => {
+          clearTimeout(timer);
+          resolve(b);
+        });
+      });
+      await click("applyArt");
+      const packet = await received;
+      assert.equal(packet.readUInt16LE(8), 0x5000);
+      assert.equal(packet.readUInt16BE(16), 12);
+      assert.ok(packet[18] > 130 && packet[19] < 30 && packet[20] < 30);
+      await desk.selectOption("#artMode", "off");
+      await click("applyArt");
+      await wait(
+        () =>
+          artMode === "off" && !document.getElementById("applyArt").disabled,
+      );
+    } finally {
+      fixture.close();
+    }
+    await click("closeArt");
+    console.log("Art-Net DMX input and sampled RGB output verified");
     await destination(capture);
     await click("record");
     await wait(() => rec?.state === "recording");
@@ -178,6 +279,8 @@ const assert = require("node:assert/strict"),
     const disk = JSON.parse(await fs.readFile(show));
     assert.equal(disk.layers.length, 4);
     assert.equal(disk.corners[0][0], 8);
+    assert.equal(disk.layers[3].clips[0].inPoint, 0.2);
+    assert.equal(disk.layers[3].clips[0].outPoint, 0.9);
     const rel = disk.layers[3].clips[0].file;
     assert.ok(!path.isAbsolute(rel));
     assert.deepEqual(
@@ -195,6 +298,15 @@ const assert = require("node:assert/strict"),
         mixer.media(show.layers[3])?.readyState >= 2 &&
         mixer.ctx.getImageData(640, 360, 1, 1).data[0] > 155,
     );
+    await click("add");
+    await source(capture);
+    await click("import");
+    await wait(
+      () =>
+        mixer.media(layer())?.readyState >= 2 &&
+        mixer.media(layer()).videoWidth === 1280,
+    );
+    console.log("Recorded WebM reopened as a playable clip");
     assert.deepEqual(errors, []);
     console.log(
       "Snapshot, recording, collected assets and show reopen verified",

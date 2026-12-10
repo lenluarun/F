@@ -13,14 +13,14 @@ function drawPreset(ctx, name, w, h, t) {
     glow.addColorStop(1, "#080914");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, 640, 360);
+    const ink = ctx.createLinearGradient(40, 0, 600, 0);
+    ink.addColorStop(0, sea ? "#00efca" : "#5541fe");
+    ink.addColorStop(0.5, sea ? "#419dec" : "#ea91ff");
+    ink.addColorStop(1, sea ? "#09568e" : "#ff654d");
+    ctx.strokeStyle = ink;
     for (let i = 0; i < 62; i++) {
       let f = i / 61,
         phase = t * 0.6 + f * (sea ? 2 : 4);
-      const ink = ctx.createLinearGradient(40, 0, 600, 0);
-      ink.addColorStop(0, sea ? "#00efca" : "#5541fe");
-      ink.addColorStop(0.5, sea ? "#419dec" : "#ea91ff");
-      ink.addColorStop(1, sea ? "#09568e" : "#ff654d");
-      ctx.strokeStyle = ink;
       ctx.lineWidth = i % 7 === 0 ? 1.7 : 0.65;
       ctx.globalAlpha = baseAlpha * (0.38 + 0.47 * Math.sin(f * Math.PI));
       ctx.beginPath();
@@ -133,6 +133,10 @@ class Mixer {
   release(source) {
     if (!source) return;
     source.closed = true;
+    if (source.capture) {
+      for (const track of source.capture.getTracks()) track.stop();
+      source.el.srcObject = null;
+    }
     source.node?.disconnect();
     source.gain?.disconnect();
     if (source.el) {
@@ -171,6 +175,10 @@ class Mixer {
       paused: false,
     });
     if (clip.kind === "generator") return;
+    if (clip.kind === "camera") {
+      this.camera(source, layer);
+      return;
+    }
     const el =
       clip.kind === "image" ? new Image() : document.createElement(clip.kind);
     source.el = el;
@@ -195,12 +203,45 @@ class Mixer {
       el.playbackRate = layer.speed;
       el.preload = "auto";
     }
+    if (el instanceof HTMLMediaElement && clip.inPoint > 0)
+      el.addEventListener(
+        "loadedmetadata",
+        () => {
+          if (clip.inPoint < el.duration) el.currentTime = clip.inPoint;
+        },
+        { once: true },
+      );
     el.src = "stage-media://" + clip.id + "/";
     if (el instanceof HTMLMediaElement)
       el.play().catch((err) => {
         if (!source.closed && err.name !== "AbortError")
           this.report(clip.name + " · " + err.message, true);
       });
+  }
+  async camera(source, layer) {
+    const v = document.createElement("video");
+    v.muted = true;
+    v.playsInline = true;
+    source.el = v;
+    try {
+      const constraints = source.clip.device
+        ? { deviceId: { exact: source.clip.device } }
+        : true;
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: constraints,
+        audio: false,
+      });
+      if (source.closed) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      source.capture = stream;
+      v.srcObject = stream;
+      if (!this.tracks.get(layer)?.paused) await v.play();
+    } catch (e) {
+      if (!source.closed)
+        this.report("Video input unavailable · " + e.message, true);
+    }
   }
   pause(layer) {
     const tr = this.tracks.get(layer);
@@ -221,8 +262,32 @@ class Mixer {
     source.updated = clock;
     if (!paused) source.phase += dt * l.speed;
     const el = source.el;
-    if (el instanceof HTMLMediaElement) {
-      el.loop = l.loop;
+    if (el instanceof HTMLMediaElement && source.clip.kind !== "camera") {
+      const start = source.clip.inPoint || 0,
+        end = source.clip.outPoint;
+      el.loop = l.loop && !start && !end;
+      if (
+        !paused &&
+        Number.isFinite(el.duration) &&
+        (start || end) &&
+        !el.seeking
+      ) {
+        const limit = Math.min(end ?? el.duration, el.duration);
+        if (el.currentTime >= limit || el.ended) {
+          if (l.loop && start < limit) {
+            el.currentTime = start;
+            if (el.paused)
+              el.play().catch((e) => {
+                if (!source.closed) this.report(e.message, true);
+              });
+          } else if (!el.paused) {
+            el.pause();
+            el.currentTime = limit;
+          }
+        } else if (el.currentTime < start && start < limit) {
+          el.currentTime = start;
+        }
+      }
       if (el.playbackRate !== l.speed) el.playbackRate = l.speed;
       source.gain.gain.setTargetAtTime(
         l.muted ? 0 : l.volume * gain,

@@ -89,6 +89,23 @@ function validMap(points) {
     return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) > 10;
   });
 }
+function normalizeClip(c) {
+  if (!c || typeof c !== "object") return null;
+  if (c.kind === "generator" && PRESETS.includes(c.name))
+    return { kind: c.kind, name: c.name };
+  if (c.kind === "camera" && typeof c.device === "string")
+    return {
+      kind: "camera",
+      name: String(c.name || "Live camera").slice(0, 90),
+      device: c.device.slice(0, 256),
+    };
+  if (!c.file || !c.id || !["audio", "video", "image"].includes(c.kind))
+    return null;
+  const start = Number.isFinite(c.inPoint) && c.inPoint >= 0 ? c.inPoint : 0;
+  const end =
+    Number.isFinite(c.outPoint) && c.outPoint > start ? c.outPoint : null;
+  return { ...c, inPoint: start, outPoint: end };
+}
 function normalize(input) {
   if (
     input.version !== 1 ||
@@ -117,15 +134,7 @@ function normalize(input) {
     n.name = String(l.name || n.name).slice(0, 28);
     if (!Array.isArray(l.clips) || l.clips.length !== 8 * out.banks.length)
       throw Error("Invalid clip slots.");
-    n.clips = l.clips.map((c) =>
-      !c
-        ? null
-        : c.kind === "generator" && PRESETS.includes(c.name)
-          ? { kind: "generator", name: c.name }
-          : c.file && c.id && ["audio", "video", "image"].includes(c.kind)
-            ? c
-            : null,
-    );
+    n.clips = l.clips.map(normalizeClip);
     n.active = Number.isInteger(l.active) && n.clips[l.active] ? l.active : -1;
     for (const [k, [min, max, def]] of Object.entries(FX))
       n[k] = bounded(l[k], min, max, def);
