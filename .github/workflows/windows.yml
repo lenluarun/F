@@ -25,6 +25,7 @@ jobs:
           npm install --prefix "$env:RUNNER_TEMP/stage-test" --no-audit --no-fund playwright-core@1.65.2
           if ($LASTEXITCODE) { throw 'Could not install test driver' }
           $env:NODE_PATH = "$env:RUNNER_TEMP/stage-test/node_modules"
+          $env:STAGEWORKS_SCREENSHOT = "$pwd/dist/Stageworks-desk.png"
           node tests/installed.cjs "$dest/Stageworks.exe"
           if ($LASTEXITCODE) { throw 'Installed EXE checks failed' }
           $p = Start-Process "$dest/unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait -PassThru
@@ -35,3 +36,19 @@ jobs:
           path: dist/*
           compression-level: 0
           if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/stageworks-v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Lenlu-Stageworks-Windows-x64
+          path: dist
+      - name: Publish the verified Windows binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "Lenlu Stageworks 1.0.0" --notes "Standalone Windows x64 VJ mixer by Lenlu Groups. Download the Setup EXE for installation or extract the portable ZIP. Includes a playable demo, layered media mixing, multiple decks, A/B crossfader, fullscreen output, four-corner mapping, MIDI and local OSC control, PNG snapshots, WebM recording and a guide. The installed EXE passed the Windows performance-desk checks. See the project README for supported formats and current limits."

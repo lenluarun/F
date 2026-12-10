@@ -22,11 +22,13 @@ For portable use, extract the entire Windows x64 ZIP and open **Stageworks.exe**
 | Control | What it does |
 | --- | --- |
 | Clip slot | Launch a clip and select its layer. Shift-click selects the slot for editing. |
+| Deck selector | Switch between up to 16 named decks. Live clips continue while you browse another deck. Each deck has eight columns per layer. |
 | Layer name / square | Select or stop that layer. Click an empty slot to select an import destination. |
 | Source library / Import media | Assign a generator or media file to the selected slot. A batch import fills subsequent empty slots, wrapping to the start of the row. The selected slot can be replaced. |
 | Clear slot / Remove layer | Remove cue assignments from the show. Source media stays on disk. |
-| Layer controls | Adjust opacity, audio gain, playback speed, zoom, pan, rotation, hue, saturation, brightness and contrast. Select one of six blend modes and choose cover, contain or stretch. |
+| Layer controls | Adjust opacity, audio gain, playback speed, zoom, pan, rotation, hue, saturation, brightness and contrast. Use Move up and Down to change the drawing order. Add blur or increase Audio zoom to make the layer pulse with the mixed audio. Select one of six blend modes and choose cover, contain or stretch. |
 | Loop / Mute / Pause / Position | Control local media playback. Pause also freezes an animated source. The position slider seeks through timed media. |
+| A/B crossfader | Assign each layer to A, B or Thru. Moving the fader changes the picture opacity and audio level of the assigned layers. Thru layers keep their own levels. |
 | Master / Blackout | Control overall picture and audio level. The B key toggles blackout. Playback continues during blackout. |
 | Output & control | Select 360p, 720p or 1080p at a 30 fps target, fullscreen display, four-corner perspective alignment, MIDI input or local OSC control. |
 | Snapshot / Record | Save the program as PNG or record it with the mixed audio as WebM. Stop recording and choose a destination to keep it. Recording automatically moves to the save dialog at about 230 MiB. Corner pin applies only to the display. |
@@ -47,10 +49,10 @@ To use OSC, choose a free UDP port (default 7000) and click **Enable OSC**. Send
 
 ## Scope
 
-Stageworks 1.0 has one eight-column deck, up to eight layers, six procedural sources and one fullscreen program output with a four-corner pin. It uses its own .stageworks show format. Resolume Arena projects, DXV, Wire/FFGL plugins, NDI/Spout, Art-Net/DMX, SMPTE timecode, multi-projector slicing and edge blending are outside this version. This is an independent Lenlu Groups product.
+Stageworks 1.0 has up to 16 eight-column decks, up to eight layers, six procedural sources and one fullscreen program output with a four-corner pin. It uses its own .stageworks show format. Resolume Arena projects, DXV, Wire/FFGL plugins, NDI/Spout, Art-Net/DMX, SMPTE timecode, multi-projector slicing and edge blending are outside this version. This is an independent Lenlu Groups product.
 
 ## Build and verification
 
 On x64 Windows, install PowerShell 7 and Inno Setup 6. Run **pwsh -File ./build.ps1** in the project directory. The build downloads the pinned Electron runtime and executable branding tool, verifies their SHA-256 hashes and creates the installer, portable ZIP and SHA256SUMS.txt in dist. The installed app uses local application files and opens its own windows.
 
-The Windows workflow installs the EXE, launches the actual application and exercises clip cues, local video and audio decoding, blackout, OSC, fullscreen output pixels, corner pin settings, PNG export, WebM recording, media collection, show reopening and uninstallation. The driver supplies fixture paths to the native file dialogs. Physical projectors and MIDI controllers require an on-device check. Electron and Chromium license notices ship alongside the portable executable and in the installation directory.
+The Windows workflow installs the EXE, launches the actual application and exercises multiple decks, crossfader assignment, layer order, clip cues, local video and audio decoding, blackout, OSC, fullscreen output pixels, corner pin settings, PNG export, WebM recording, media collection, show reopening and uninstallation. The driver supplies fixture paths to the native file dialogs. Physical projectors and MIDI controllers require an on-device check. Electron and Chromium license notices ship alongside the portable executable and in the installation directory.
