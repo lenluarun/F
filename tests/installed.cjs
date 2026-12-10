@@ -1,0 +1,49 @@
+const { _electron }=require('playwright-core');
+const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),dgram=require('node:dgram');
+(async()=>{
+ const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'stageworks-')), profile=path.join(tmp,'profile');
+ const movie=path.join(tmp,'clip.webm'),show=path.join(tmp,'Night.stageworks'),png=path.join(tmp,'still.png'),capture=path.join(tmp,'capture.webm');
+ await fs.copyFile(path.join(__dirname,'fixtures','red-tone.webm'),movie);
+ const app=await _electron.launch({executablePath:process.argv[2],args:['--user-data-dir='+profile,'--disable-gpu','--no-sandbox'],timeout:45000});
+ try{
+  const desk=await app.firstWindow();desk.setDefaultTimeout(12000);
+  const errors=[];desk.on('pageerror',e=>errors.push(String(e)));
+  async function click(id){await desk.locator('#'+id).click();}
+  async function wait(fn,arg){await desk.waitForFunction(fn,arg,{timeout:15000});}
+  async function destination(file){await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},file);}
+  async function source(file){await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},file);}
+  await wait(()=>document.querySelectorAll('.slot').length===24);
+  assert.equal(await desk.title(),'Lenlu Stageworks');console.log('Demo loaded in installed EXE');
+  await desk.locator('#deck .trackhead button').nth(2).click();
+  await wait(()=>show.layers[0].active===2&&show.layers[1].active===2);
+  await click('blackout');await wait(()=>black&&mixer.ctx.getImageData(640,360,1,1).data[0]===0);await click('blackout');
+  await click('add');await wait(()=>show.layers.length===4);
+  await source(movie);await click('import');
+  await wait(()=>mixer.media(layer())?.readyState>=2&&mixer.ctx.getImageData(640,360,1,1).data[0]>210);
+  await click('pause');await wait(()=>mixer.media(layer()).paused);await click('pause');
+  const audio=await desk.evaluate(async()=>{
+   const a=mixer.ac.createAnalyser();mixer.bus.connect(a);const data=new Uint8Array(a.fftSize);
+   for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,60));a.getByteTimeDomainData(data);if(data.some(n=>Math.abs(n-128)>2)){mixer.bus.disconnect(a);return true;}}mixer.bus.disconnect(a);return false;
+  });
+  assert.ok(audio,'Imported movie has audible mixed samples');console.log('Real video decoded and mixed audio detected');
+  await destination(png);await click('shot');await wait(()=>document.getElementById('status').textContent==='Snapshot saved.');
+  assert.deepEqual([...(await fs.readFile(png)).subarray(0,8)],[137,80,78,71,13,10,26,10]);
+  await click('settings');await desk.locator('#corners input').first().fill('8');await desk.locator('#corners input').first().press('Tab');await click('osc');await click('closeConfig');
+  const sender=dgram.createSocket('udp4'),msg=Buffer.alloc(24);msg.write('/stage/master');msg.write(',f',16);msg.writeFloatBE(.75,20);
+  await new Promise((resolve,reject)=>sender.send(msg,7000,'127.0.0.1',e=>e?reject(e):resolve()));sender.close();await wait(()=>show.master===.75);
+  await click('output');
+  await wait(()=>document.getElementById('output').textContent==='Close output');
+  await wait(()=>{const v=out?.document.querySelector('video');if(!v||v.readyState<2||!v.videoWidth)return false;
+    const c=document.createElement('canvas');c.width=2;c.height=2;const g=c.getContext('2d');g.drawImage(v,0,0,2,2);return g.getImageData(1,1,1,1).data[0]>155&&v.style.transform.includes('matrix3d');});
+  await desk.evaluate(()=>out.close());await wait(()=>out===null);console.log('OSC, fullscreen output pixels and corner pin verified');
+  await destination(capture);await click('record');await wait(()=>rec?.state==='recording');await desk.waitForTimeout(2300);await click('record');
+  await wait(()=>document.getElementById('status').textContent==='Recording saved.');
+  const bytes=await fs.readFile(capture);assert.ok(bytes.length>1000);assert.equal(bytes.readUInt32BE(0),0x1a45dfa3);
+  await destination(show);await click('collect');await wait(()=>document.getElementById('status').textContent==='Show and media collected.');
+  const disk=JSON.parse(await fs.readFile(show));assert.equal(disk.layers.length,4);assert.equal(disk.corners[0][0],8);
+  const rel=disk.layers[3].clips[0].file;assert.ok(!path.isAbsolute(rel));assert.deepEqual(await fs.readFile(path.resolve(tmp,rel)),await fs.readFile(movie));
+  await fs.unlink(movie);await click('newShow');await wait(()=>show.layers.length===1);await source(show);await click('open');
+  await wait(()=>show.layers.length===4&&mixer.media(show.layers[3])?.readyState>=2&&mixer.ctx.getImageData(640,360,1,1).data[0]>155);
+  assert.deepEqual(errors,[]);console.log('Snapshot, recording, collected assets and show reopen verified');
+ }finally{await app.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

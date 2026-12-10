@@ -1,49 +1,37 @@
-name: Windows installer
-on: [push, workflow_dispatch]
+name: Stageworks Windows build and live mixer tests
+on:
+  push:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  installer:
+  windows:
     runs-on: windows-2022
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - uses: actions/checkout@v4
-      - name: Build launcher and installer
-        shell: pwsh
+      - name: Build offline installer and portable app
         run: ./build.ps1
-      - name: Install and smoke test
-        shell: pwsh
+      - name: Install and run the packaged performance desk
         run: |
-          $dest = "$env:RUNNER_TEMP\FolderGate Test"
-          $setup = Get-ChildItem dist\FolderGate-Setup-*.exe
-          $p = Start-Process $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dest`"" -Wait -PassThru
-          if ($p.ExitCode) { throw "Setup failed ($($p.ExitCode))" }
-          $p = Start-Process "$dest\FolderGate.exe" -ArgumentList '--self-test' -Wait -PassThru
-          if ($p.ExitCode) { throw "Launcher self-test failed" }
-          foreach ($file in @('app\desktop.js','app\demo\qr.js','README.md','unins000.exe')) {
-            if (!(Test-Path "$dest\$file")) { throw "Missing $file" }
-          }
-          python -m pip install --disable-pip-version-check playwright==1.56.0
-          if ($LASTEXITCODE) { throw "Browser test dependency installation failed" }
-          python -m playwright install chromium
-          if ($LASTEXITCODE) { throw "Chromium test browser installation failed" }
-          python tests/native_workspace.py "$dest"
-          if ($LASTEXITCODE) { throw "Native Windows workspace test failed" }
-          python tests/host_flows.py "$dest"
-          if ($LASTEXITCODE) { throw "Controller or HTTP(S) bridge test failed" }
-          python tests/extension_host.py "$dest"
-          if ($LASTEXITCODE) { throw "Browser extension native connection failed" }
-          python tests/mcp_transports.py "$dest"
-          if ($LASTEXITCODE) { throw "Installed MCP transport tests failed" }
-          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /main:BridgeChecks /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Web.Extensions.dll /out:build\BridgeChecks.exe windows\McpHost.cs tests\BridgeChecks.cs
-          if ($LASTEXITCODE) { throw "MCP test compilation failed" }
-          & .\build\BridgeChecks.exe
-          if ($LASTEXITCODE) { throw "MCP approval or filesystem test failed" }
-          python tests/installed_ui.py "$dest\app\index.html"
-          if ($LASTEXITCODE) { throw "Installed Edge UI test failed" }
-          $p = Start-Process "$dest\unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
-          if ($p.ExitCode -or (Test-Path "$dest\FolderGate.exe")) { throw "Uninstall failed" }
+          $ErrorActionPreference = 'Stop'
+          $dest = Join-Path $env:RUNNER_TEMP 'Stageworks Installed'
+          $setup = (Get-ChildItem dist/*Setup*.exe).FullName
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT /NORESTART /SUPPRESSMSGBOXES /DIR=`"$dest`"" -Wait -PassThru
+          if ($p.ExitCode) { throw 'Installation failed' }
+          npm install --prefix "$env:RUNNER_TEMP/stage-test" --no-audit --no-fund playwright-core@1.65.2
+          if ($LASTEXITCODE) { throw 'Could not install test driver' }
+          $env:NODE_PATH = "$env:RUNNER_TEMP/stage-test/node_modules"
+          node tests/installed.cjs "$dest/Stageworks.exe"
+          if ($LASTEXITCODE) { throw 'Installed EXE checks failed' }
+          $p = Start-Process "$dest/unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait -PassThru
+          if ($p.ExitCode -or (Test-Path "$dest/Stageworks.exe")) { throw 'Uninstall failed' }
       - uses: actions/upload-artifact@v4
         with:
-          name: FolderGate-Windows-Setup
-          path: dist/FolderGate-Setup-*.exe
+          name: Lenlu-Stageworks-Windows-x64
+          path: dist/*
+          compression-level: 0
           if-no-files-found: error
