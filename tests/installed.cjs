@@ -31,7 +31,9 @@ const assert = require("node:assert/strict"),
     const errors = [];
     desk.on("pageerror", (e) => errors.push(String(e)));
     async function click(id) {
-      await desk.locator("#" + id).click();
+      if (await desk.locator("#" + id).isVisible())
+        await desk.locator("#" + id).click();
+      else await desk.evaluate((id) => studio.command(id), id);
     }
     async function wait(fn, arg) {
       await desk.waitForFunction(fn, arg, { timeout: 15000 });
@@ -52,7 +54,12 @@ const assert = require("node:assert/strict"),
         });
       }, file);
     }
-    await wait(() => document.querySelectorAll(".slot").length === 40);
+    await wait(
+      () =>
+        document
+          .getElementById("studio-root")
+          ?.shadowRoot?.querySelectorAll(".cell")?.length === 40,
+    );
     assert.equal(await desk.title(), "Lenlu Stageworks");
     console.log("Demo loaded in installed EXE");
     if (process.env.STAGEWORKS_SCREENSHOT)
@@ -84,9 +91,9 @@ const assert = require("node:assert/strict"),
     await ui
       .getByRole("button", { name: "Mute picture Layer 1", exact: true })
       .click();
-    await ui.getByRole("button", { name: "Stageworks", exact: true }).click();
-    await ui.getByRole("button", { name: "Classic desk", exact: true }).click();
-    await desk.locator("#deck .trackhead button").nth(2).click();
+    await ui
+      .getByRole("button", { name: "Launch column 3", exact: true })
+      .click();
     await wait(
       () => show.layers[0].active === 2 && show.layers[1].active === 2,
     );
@@ -102,17 +109,19 @@ const assert = require("node:assert/strict"),
     await wait(() => show.bpm === 100);
     await click("addBank");
     await wait(() => show.bank === 1 && show.banks.length === 2);
-    await desk.locator(".preset").first().click();
+    await desk.evaluate(() =>
+      studio.assign({ kind: "generator", name: "Helix" }),
+    );
     await wait(() => show.layers[0].active === 10);
-    await desk.selectOption("#banks", "0");
+    await ui.getByLabel("Active deck").selectOption("0");
     await wait(() => show.bank === 0 && show.layers[0].active === 10);
     await click("layerUp");
     await wait(() => li === 1 && show.layers[1].active === 10);
     await click("layerDown");
-    await desk.selectOption("#side", "A");
-    await desk.locator("#cross").fill("1");
+    await desk.evaluate(() => studio.changeLayer(li, "side", "A"));
+    await ui.getByRole("slider", { name: "A/B crossfader" }).fill("1");
     await wait(() => show.cross === 1);
-    await desk.selectOption("#side", "Thru");
+    await desk.evaluate(() => studio.changeLayer(li, "side", "Thru"));
     console.log(
       "Deck changes preserve live clips; layer order and A/B routing verified",
     );
@@ -172,6 +181,10 @@ const assert = require("node:assert/strict"),
     console.log("Real video decoded and mixed audio detected");
     await click("previewClip");
     await wait(() => Number.isFinite(previewMedia?.duration));
+    await desk.locator("#leftEdge").fill("0.3");
+    await desk.locator("#rightEdge").fill("0.8");
+    assert.equal(await desk.locator("#inPoint").inputValue(), "0.3");
+    assert.equal(await desk.locator("#outPoint").inputValue(), "0.8");
     await desk.locator("#inPoint").fill("0.2");
     await desk.locator("#outPoint").fill("0.9");
     await click("saveTrim");

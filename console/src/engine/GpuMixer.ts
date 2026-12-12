@@ -39,11 +39,20 @@ export class GpuMixer {
       usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.UNIFORM,
     });
   }
-  static async open() {
+  dispose() {
+    this.ready = false;
+    this.device.destroy();
+  }
+  static async open(powerPreference?: GPUPowerPreference) {
     const adapter = await navigator.gpu?.requestAdapter({
-      powerPreference: "high-performance",
+      powerPreference,
     });
     if (!adapter) return null;
+    if (
+      adapter.info?.isFallbackAdapter ||
+      /swiftshader|llvmpipe/i.test(adapter.info?.description || "")
+    )
+      throw Error("Only a software adapter was found");
     const device = await adapter.requestDevice();
     const mixer = new GpuMixer(device);
     for (const external of [false, true]) {

@@ -1,6 +1,14 @@
-# Stageworks 1.1 engineering inventory
+# Stageworks 1.2 engineering inventory
 
 This preview ships the Electron mixer. A separate native Qt player is available as source. The phase numbers identify delivery checkpoints. Open acceptance tests describe remaining work. The controller, cameras, native SDKs and target GPU need a dedicated lab.
+
+## 1.2 acceptance notes
+
+Run npm run build, then node --test tests/control.cjs tests/remote.cjs tests/ltc.cjs. The standalone Linux test tests/workspace.cjs accepts a packaged Electron executable as its argument. It needs Playwright Core and /usr/bin/chromium. It uses a disposable desktop profile, loopback HTTPS and a headless mobile viewport. Test-only TLS overrides handle the generated certificate. Operators should verify the QR address and fingerprint.
+
+The controller uses one React desk. Named presets save panel order, visibility, monitor settings and dimensions. The renderer owns the mix and still shares its event loop with desk commands. A timer backs up the animation clock. This does not isolate playback from every long task or driver outage. A requested WebGPU power mode is a hint. Separate WebCodecs demux is optional.
+
+The menu expansion covers slot clipboard, shader look transfer, show history, deck/layer/column duplication, launch rule inheritance, labels and colors. The project still has ten fixed slots per layer per bank, four fixed grouping buses, docked panels and English menus. Arbitrary column insertion, floating panels, a complete shortcut editor, every context action, all hardware protocols and full transactional history are outside this preview. Test a real phone, network, displays and hardware GPU before a live event.
 
 ## Build and verification for each phase
 
@@ -103,7 +111,7 @@ P0 covers essential show operation. P1 covers production extensions and P2 cover
 
 The studio uses an isolated, sandboxed renderer. studio/main.cjs owns dialogs, media registrations, display windows, telemetry and local sockets. studio/bridge.cjs exposes named requests to the controller window. Local files are streamed through opaque stage-media URLs with byte ranges. The show model is plain versioned JSON in studio/show.js. studio/console-host.js connects React and Zustand to the same show as the classic UI. Command coverage and undo are partial. The project has no global event log.
 
-studio/app.js uses monotonically timed animation callbacks and the selected frame-rate limit. A late tick advances time once and skips missed presentations. The media element provides the media clock and audio. console/src/engine/VideoFrames.ts queues packets for WebCodecs, seeks to keyframes, closes superseded frames and uses native playback when timestamps diverge. The renderer owns VideoFrames. studio/engine.js composites through WebGPU when supported, falling back to Canvas for filters and device errors. WebGL2 runs the named shader passes. Intermediate canvas copies and readbacks cost bandwidth. Test with actual assets and the performance computer before a show. The output is opaque and capture uses Chromium WebM.
+studio/app.js uses monotonically timed animation callbacks and the selected frame-rate limit. A late tick advances time once and skips missed presentations. The media element provides the media clock and audio. console/src/engine/VideoFrames.ts queues packets for WebCodecs, seeks to keyframes, closes superseded frames and uses native playback when timestamps diverge. The renderer owns VideoFrames. studio/engine.js composites through WebGPU after opt-in when supported, falling back to Canvas for filters and device errors. WebGL2 runs the named shader passes. Intermediate canvas copies and readbacks cost bandwidth. Test with actual assets and the performance computer before a show. The output is opaque and capture uses Chromium WebM.
 
 studio/meter-worklet.js runs in the audio worklet and estimates intersample peaks with four phases. Its metering messages still allocate. studio/ltc-worklet.js decodes forward timecode edges. The microphone supplies analysis only and stays out of the master. The separate Qt player uses QMediaPlayer and QVideoSink, holds the latest frame, and draws to QOpenGLWidget with CPU image conversion. Its GL context is owned by the Qt GUI thread. The requested dedicated native render thread, compressed HAP uploads and allocation-free master pipeline remain open.
 

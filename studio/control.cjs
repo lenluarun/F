@@ -98,4 +98,4 @@ async function listen(send) {
     },
   };
 }
-module.exports = { listen };
+module.exports = { listen, validCommand };

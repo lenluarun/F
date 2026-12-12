@@ -2,6 +2,9 @@ const { contextBridge, ipcRenderer } = require("electron");
 if (location.pathname.endsWith("/index.html")) {
   const api = {};
   for (const name of [
+    "remote",
+    "remoteState",
+    "adapters",
     "pick",
     "samples",
     "telemetry",
@@ -21,6 +24,7 @@ if (location.pathname.endsWith("/index.html")) {
     "dirty",
   ])
     api[name] = (...args) => ipcRenderer.invoke(name, ...args);
+  api.onRemote = (fn) => ipcRenderer.on("remote-command", (_e, c) => fn(c));
   api.onCommand = (fn) => ipcRenderer.on("stage-command", (_e, c) => fn(c));
   api.onLevels = (fn) =>
     ipcRenderer.on("lighting-levels", (_e, levels) => fn(levels));

@@ -226,7 +226,39 @@ async function atomicSave(target, data) {
     await fsp.rm(tmp, { force: true });
   }
 }
+for (const flag of [
+  "disable-renderer-backgrounding",
+  "disable-background-timer-throttling",
+  "disable-backgrounding-occluded-windows",
+])
+  app.commandLine.appendSwitch(flag);
 app.whenReady().then(() => {
+  const blocker = require("electron").powerSaveBlocker;
+  const awake = blocker.start("prevent-app-suspension");
+  const network = require("./remote.cjs").remote(
+    app.getPath("userData"),
+    localInterfaces,
+    (c) => desk?.webContents.send("remote-command", c),
+  );
+  trusted("remote", (action, options) => network.manage(action, options));
+  trusted("remoteState", (data) => network.update(data));
+  trusted("adapters", async () =>
+    (await app.getGPUInfo("basic")).gpuDevice.map((d) =>
+      [
+        d.active ? "Active" : "Available",
+        d.vendorString,
+        d.deviceString ||
+          (d.vendorId || d.deviceId
+            ? [d.vendorId, d.deviceId]
+                .map((x) => Number(x).toString(16))
+                .join(":")
+            : "No physical adapter identified"),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    ),
+  );
+
   protocol.handle("stage-media", mediaResponse);
   session.defaultSession.setPermissionRequestHandler((wc, p, cb, details) => {
     const camera =
@@ -274,6 +306,19 @@ app.whenReady().then(() => {
     },
   });
   safeWindow(desk, deskURL);
+  desk.webContents.on("context-menu", (_e, p) => {
+    const { Menu } = require("electron");
+    if (p.isEditable)
+      Menu.buildFromTemplate(
+        ["undo", "redo", "cut", "copy", "paste", "selectAll"].map((role) => ({
+          role,
+        })),
+      ).popup({ window: desk });
+    else if (p.selectionText)
+      Menu.buildFromTemplate([{ role: "copy" }, { role: "selectAll" }]).popup({
+        window: desk,
+      });
+  });
   desk.webContents.setWindowOpenHandler(({ url, frameName }) => {
     const additional = frameName.startsWith("projector-");
     const target =
@@ -313,6 +358,11 @@ app.whenReady().then(() => {
   desk.webContents.on("did-create-window", (w, { frameName }) => {
     const extra = frameName.startsWith("projector-"),
       id = Number(frameName.slice(10));
+    if (
+      screen.getDisplayMatching(w.getBounds()).id !==
+      screen.getDisplayMatching(desk.getBounds()).id
+    )
+      w.setAlwaysOnTop(true);
     if (extra) projectors.set(id, w);
     else output = w;
     safeWindow(w, stageURL);
@@ -502,6 +552,8 @@ app.whenReady().then(() => {
     output?.close();
   });
   desk.on("closed", () => {
+    network.close();
+    blocker.stop(awake);
     control?.close();
     desk = null;
     lighting.close();

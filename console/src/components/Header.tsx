@@ -1,20 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { host, tab, useDesk } from "../model";
 import { BrandPrismIcon } from "../assets/icons";
-const menus: Record<string, Record<string, () => void>> = {
+export const menus: Record<string, Record<string, () => void>> = {
   Stageworks: {
     "Performance tools and notes…": () => host.command("performanceTools"),
     "Save show": () => host.command("save"),
     "Open show…": () => host.command("open"),
-    "Classic desk": host.classic,
+    "Workspace & preview…": () => host.command("workspace"),
+    "Graphics & decoding…": () => host.command("graphics"),
+    "Network remote…": () => host.command("remotePage"),
   },
   Composition: {
+    "Undo • relaunch show": () => host.command("undo"),
+    "Redo • relaunch show": () => host.command("redo"),
+
     "Effect chain…": () => host.command("effectChain"),
     "New show": () => host.command("newShow"),
     "Save show": () => host.command("save"),
     "Collect show and media…": () => host.command("collect"),
   },
   Deck: {
+    "Duplicate deck": () => host.command("duplicateDeck"),
+
     "Add deck": () => host.command("addBank"),
     "Rename deck…": () => host.command("renameBank"),
     "Remove deck…": () => host.command("removeBank"),
@@ -27,16 +34,28 @@ const menus: Record<string, Record<string, () => void>> = {
       host.changeLayer(host.snapshot().li, "side", "Thru"),
   },
   Layer: {
+    "Duplicate layer": () => host.command("duplicateLayer"),
+
+    "Pause or resume layer": () => host.command("pause"),
+    "Reset layer settings": () => host.command("reset"),
     "Add layer": () => host.command("add"),
     "Move up": () => host.command("layerUp"),
     "Move down": () => host.command("layerDown"),
     "Remove layer…": () => host.command("remove"),
   },
   Column: {
+    "Duplicate to empty column": () => host.command("duplicateColumn"),
+    "Clear column…": () => host.command("clearColumn"),
+
     "Launch selected column": () => host.column(host.snapshot().si),
     "Next column": () => host.transport("next"),
   },
   Clip: {
+    Launch: () => host.command("triggerClip"),
+    Cut: () => host.command("cutSlot"),
+    Copy: () => host.command("copySlot"),
+    Paste: () => host.command("pasteSlot"),
+
     "Playback, shaders and modulation…": () => host.command("performanceTools"),
     "Import into slot…": () => host.command("import"),
     "Preview and trim…": () => host.command("previewClip"),
@@ -59,10 +78,52 @@ const menus: Record<string, Record<string, () => void>> = {
       tab("mode", "Composition");
       tab("left", "Composition");
     },
-    "Classic desk": host.classic,
+    "Workspace & preview…": () => host.command("workspace"),
+    "Graphics & decoding…": () => host.command("graphics"),
+    "Network remote…": () => host.command("remotePage"),
   },
-  Help: { "Quick guide": () => host.command("guide") },
+  Help: {
+    "User manual…": () => host.command("manual"),
+    "Quick guide": () => host.command("guide"),
+  },
 };
+const checks = new Map<string, string>();
+for (const k of ["Column", "Group", "Layer", "Clip"]) {
+  const name = k + " label & color…";
+  menus[k][name] = () => host.command("label" + k);
+  checks.set(name, "label" + k);
+}
+for (const k of ["Composition", "Group", "Layer", "Clip"]) {
+  for (const op of ["copy", "paste"]) {
+    const name =
+      (op === "copy" ? "Copy " : "Paste ") + k.toLowerCase() + " effect";
+    menus[k][name] = () => host.command(op + k);
+    checks.set(name, op + k);
+  }
+}
+for (const k of ["Group", "Layer", "Column", "Clip"])
+  menus[k]["Launch rules…"] = () => host.command("triggerRules");
+for (const [name, id] of Object.entries({
+  "Undo • relaunch show": "undo",
+  "Redo • relaunch show": "redo",
+  "Duplicate layer": "duplicateLayer",
+  "Duplicate deck": "duplicateDeck",
+  "Preview and trim…": "previewClip",
+  "Remove layer…": "remove",
+  "Add deck": "addBank",
+  "Add layer": "add",
+  "Remove deck…": "removeBank",
+  "Move up": "layerUp",
+  "Move down": "layerDown",
+  Launch: "triggerClip",
+  Cut: "cutSlot",
+  Copy: "copySlot",
+  Paste: "pasteSlot",
+  "Clear slot": "clearClip",
+}))
+  checks.set(name, id);
+export const disabled = (label: string) =>
+  !!checks.get(label) && !host.can(checks.get(label)!);
 export function Menu() {
   const [open, set] = useState("");
   const ref = useRef<HTMLDivElement>(null);
@@ -94,6 +155,7 @@ export function Menu() {
             <div className="drop">
               {Object.entries(items).map(([label, fn]) => (
                 <button
+                  disabled={disabled(label)}
                   key={label}
                   onClick={() => {
                     set("");
@@ -107,6 +169,9 @@ export function Menu() {
           )}
         </div>
       ))}
+      <button onClick={() => host.command("remotePage")}>Remote</button>
+      <button onClick={() => host.command("workspace")}>Workspace</button>
+      <button onClick={() => host.command("graphics")}>GPU</button>
     </div>
   );
 }
@@ -190,7 +255,7 @@ export function Header() {
         <b>
           STAGEWORKS <em>STUDIO</em>
         </b>
-        <small>1.1.0</small>
+        <small>1.2.0</small>
       </div>
       <nav>
         {modes.map((m) => (
@@ -227,7 +292,7 @@ export function Footer() {
   return (
     <footer>
       <img src="assets/lenlu.svg" alt="Lenlu Groups" />
-      <span>A digital product by Lenlu Groups</span>
+      <span>A digital product by Lenlu Groups · Developed by Arunesh</span>
       <i />
       <span className="message" role="status">
         {s.status}

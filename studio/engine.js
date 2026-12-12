@@ -373,7 +373,7 @@ class Mixer {
   media(layer) {
     return this.tracks.get(layer)?.now?.el;
   }
-  source(ctx, source, l, w, h, clock, paused, gain) {
+  source(ctx, source, l, w, h, clock, paused, gain, skip = false) {
     if (!source) return;
     const dt = Math.max(0, clock - source.updated) * 0.001;
     source.updated = clock;
@@ -388,7 +388,10 @@ class Mixer {
     const rate =
       p.sync && Number.isFinite(source.el?.duration)
         ? bounded(
-            (source.el.duration * this.bpm) / (60 * p.sync),
+            (((source.clip.outPoint ?? source.el.duration) -
+              (source.clip.inPoint || 0)) *
+              this.bpm) /
+              (60 * p.sync),
             0.0625,
             16,
             1,
@@ -404,12 +407,15 @@ class Mixer {
         el instanceof HTMLVideoElement &&
         el.readyState >= 2 &&
         !el.seeking &&
+        source.heldTime !== el.currentTime &&
+        (start || end || (p.direction && p.direction !== "Forward")) &&
         typeof VideoFrame !== "undefined"
       ) {
         try {
           const frame = new VideoFrame(el);
           source.held?.close();
           source.held = frame;
+          source.heldTime = el.currentTime;
         } catch {
           /* Media may be between frames during a seek. */
         }
@@ -479,8 +485,24 @@ class Mixer {
         0.012,
       );
     }
+    if (skip) return;
     if (source.clip.kind === "generator") {
-      drawPreset(ctx, source.clip.name, w, h, source.phase);
+      source.surface ??= new OffscreenCanvas(640, 360);
+      const stamp =
+        source.clip.name === "Timecode"
+          ? Math.floor(source.phase)
+          : source.phase;
+      if (stamp !== source.stamp) {
+        drawPreset(
+          source.surface.getContext("2d"),
+          source.clip.name,
+          640,
+          360,
+          source.phase,
+        );
+        source.stamp = stamp;
+      }
+      ctx.drawImage(source.surface, 0, 0, w, h);
       return;
     }
     if (
@@ -580,8 +602,17 @@ class Mixer {
         this.release(tr.old);
         tr.old = null;
       }
+      const el = tr.now.el;
+      const direct =
+        gpu &&
+        !tr.old &&
+        pct === 1 &&
+        el instanceof HTMLVideoElement &&
+        el.readyState >= 2 &&
+        (l.fit === "stretch" ||
+          Math.abs(el.videoWidth / el.videoHeight - w / h) < 0.001);
       const sc = this.scratch;
-      sc.clearRect(0, 0, w, h);
+      if (!direct) sc.clearRect(0, 0, w, h);
       // Add the premultiplied contributions so transparent media also crossfades.
       sc.save();
       if (tr.old) {
@@ -590,7 +621,17 @@ class Mixer {
         sc.globalCompositeOperation = "lighter";
       }
       sc.globalAlpha = pct;
-      this.source(sc, tr.now, l, w, h, clock, tr.paused, pct * weight);
+      this.source(
+        sc,
+        tr.now,
+        l,
+        w,
+        h,
+        clock,
+        tr.paused,
+        pct * weight,
+        direct || hidden || black || l.videoMute || !l.opacity,
+      );
       sc.restore();
       if (black || l.opacity === 0 || hidden || l.videoMute) continue;
       const p = tr.now.clip.params || {},
@@ -600,14 +641,6 @@ class Mixer {
         angle = l.rotate + (p.rotate || 0),
         zoom = l.zoom * (p.zoom || 1);
       if (gpu) {
-        const el = tr.now.el;
-        const direct =
-          !tr.old &&
-          pct === 1 &&
-          el instanceof HTMLVideoElement &&
-          el.readyState >= 2 &&
-          (l.fit === "stretch" ||
-            Math.abs(el.videoWidth / el.videoHeight - w / h) < 0.001);
         this.gpu.layer(
           direct ? tr.now.frames?.current(el.currentTime) || el : this.buffer,
           { opacity: l.opacity * weight, blend, panX, panY, angle, zoom },

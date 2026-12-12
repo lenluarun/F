@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Stageworks Remote</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #0b0e14;
+      color: #eef4ff;
+      margin: 25px auto;
+      padding: 0 18px;
+      max-width: 620px;
+      font: 16px system-ui;
+    }
+    h1 {
+      font-size: 23px;
+    }
+    b,
+    output {
+      color: #00d4ff;
+    }
+    button,
+    input {
+      font: inherit;
+      background: #222938;
+      color: inherit;
+      border: 1px solid #394961;
+      border-radius: 9px;
+      min-height: 48px;
+      padding: 9px;
+    }
+    input {
+      width: 100%;
+      accent-color: #00d4ff;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:active,
+    .active {
+      background: #105361;
+      border-color: #00d4ff;
+    }
+    .danger {
+      background: #a72a45;
+    }
+    div {
+      display: grid;
+      gap: 7px;
+      grid-template-columns: repeat(3, 1fr);
+      margin: 16px 0;
+    }
+    #columns {
+      grid-template-columns: repeat(5, 1fr);
+    }
+    p {
+      color: #abc0d6;
+    }
+    label {
+      display: block;
+      margin: 15px 0;
+    }
+    small {
+      color: #94a3b8;
+    }
+  </style>
+  <h1>STAGEWORKS <b>REMOTE</b></h1>
+  <p id="status">Connecting…</p>
+  <form hidden>
+    <label
+      >Remote password<input
+        type="password"
+        autocomplete="current-password"
+        required
+        maxlength="128" /></label
+    ><button>Connect</button>
+  </form>
+  <main hidden>
+    <h3>Launch column</h3>
+    <div id="columns"></div>
+    <div>
+      <button data-action="play">Play</button
+      ><button data-action="pause">Pause</button
+      ><button data-action="next">Next</button
+      ><button data-action="stop">Stop</button
+      ><button data-action="sync">Resync</button
+      ><button id="black">Blackout</button><button id="restore">Restore</button>
+    </div>
+    <section></section>
+    <button id="logout">Sign out</button>
+  </main>
+  <p><small>Developed by Arunesh · Lenlu Groups</small></p>
+  <script>
+    const $ = (s) => document.querySelector(s),
+      form = $("form"),
+      main = $("main"),
+      statusLine = $("#status");
+    let active = false,
+      timer;
+    const post = (path, data = {}) =>
+      fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+    function lock(message) {
+      clearTimeout(timer);
+      form.hidden = false;
+      main.hidden = true;
+      statusLine.textContent = message;
+    }
+    async function poll() {
+      clearTimeout(timer);
+      try {
+        const res = await fetch("/state");
+        if (res.status === 401)
+          return lock("Sign in with the password set on the desktop.");
+        if (!res.ok) throw Error();
+        const s = await res.json();
+        form.hidden = true;
+        main.hidden = false;
+        active = s.blackout;
+        statusLine.textContent =
+          "Deck " +
+          s.deck +
+          " · " +
+          s.bpm +
+          " BPM" +
+          (active ? " · BLACKOUT" : "");
+        $("#black").classList.toggle("danger", active);
+        for (const b of $("#columns").children)
+          b.classList.toggle(
+            "active",
+            s.layers?.some((l) => l.active === Number(b.textContent)),
+          );
+        for (const f of main.querySelectorAll("input"))
+          if (document.activeElement !== f) {
+            f.value = Math.round(s[f.name] * 100);
+            f.previousElementSibling.textContent = f.value + "%";
+          }
+      } catch {
+        statusLine.textContent = "Disconnected · reconnecting…";
+        main.hidden = true;
+      }
+      timer = setTimeout(poll, 550);
+    }
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        const res = await post("/login", { password: form.elements[0].value });
+        form.reset();
+        if (res.ok) poll();
+        else
+          lock(
+            res.status === 429
+              ? "Too many attempts. Wait one minute."
+              : "Password incorrect.",
+          );
+      } catch {
+        lock("Connection unavailable.");
+      }
+    };
+    async function send(action, value) {
+      try {
+        const res = await post("/command", { action, value });
+        if (!res.ok) throw Error();
+      } catch {
+        statusLine.textContent = "Command failed. Check connection.";
+      }
+    }
+    for (let i = 1; i <= 10; i++) {
+      let b = document.createElement("button");
+      b.textContent = i;
+      b.onclick = () => send("column", i);
+      $("#columns").append(b);
+    }
+    for (const b of document.querySelectorAll("[data-action]"))
+      b.onclick = () => send(b.dataset.action);
+    $("#black").onclick = () => send("blackout", true);
+    $("#restore").onclick = () => send("blackout", false);
+    for (const [name, title] of [
+      ["master", "Master"],
+      ["cross", "A / B"],
+      ["volume", "Volume"],
+    ]) {
+      const label = document.createElement("label"),
+        slider = document.createElement("input");
+      slider.type = "range";
+      slider.name = name;
+      slider.oninput = () =>
+        (slider.previousElementSibling.textContent = slider.value + "%");
+      slider.onchange = () => {
+        send(name, slider.valueAsNumber / 100);
+        slider.blur();
+      };
+      label.append(title + " ", document.createElement("output"), slider);
+      $("section").append(label);
+    }
+    $("#logout").onclick = async () => {
+      if ((await post("/logout")).ok) lock("Signed out.");
+    };
+    poll();
+  </script>
+</html>

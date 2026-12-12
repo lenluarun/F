@@ -35,9 +35,8 @@ const slot = (i = si) => show.bank * COLUMNS + i;
 const clockLabel = (s) =>
   Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 function mark(value = true) {
-  window.dispatchEvent(new Event("studio-update"));
   dirty = value;
-  $("showName").textContent = title + (dirty ? " •" : "");
+  window.dispatchEvent(new Event("studio-update"));
   window.stage
     .dirty(dirty, !!rec || savingCapture)
     .catch((e) => say(e.message, true));
@@ -70,37 +69,38 @@ function start(l, i) {
   l.active = i;
   mixer.launch(l, l.clips[i], show.fade);
 }
-function cue(entries) {
-  function play() {
-    for (const [l, i] of entries) {
-      if (l.clips[i]) start(l, i);
-    }
-    mark();
-    deck();
-    inspector();
-  }
-  entries = entries.filter(([l, i]) => l.clips[i]);
-  if (!entries.length) return;
-  for (const [l] of entries) cancel(l);
-  if (!show.quant) {
-    play();
-    return;
-  }
-  const span = (60000 / show.bpm) * show.quant,
-    delay = span - ((performance.now() - epoch) % span);
+function cue(entries, column = false) {
+  const now = performance.now();
   for (const [l, i] of entries) {
+    const c = l.clips[i];
+    if (!c) continue;
+    const resolve = (k, def) =>
+      c[k] ??
+      show.columnRules[i]?.[k] ??
+      l[k] ??
+      show.groups[l.group - 1]?.[k] ??
+      def;
+    if (column && resolve("ignore", false)) continue;
+    cancel(l);
+    const beats = resolve("snap", show.quant);
+    if (!beats) {
+      start(l, i);
+      continue;
+    }
+    const span = (60000 / show.bpm) * beats,
+      delay = span - ((now - epoch) % span);
     pending.set(
       l,
       setTimeout(() => {
         start(l, i);
         mark();
-        deck();
         inspector();
       }, delay),
     );
   }
-  say("Cue queued for the next " + (show.quant === 1 ? "beat" : "bar") + ".");
-  deck();
+  if (pending.size) say("Queued for beat snap");
+  mark();
+  inspector();
 }
 function stop(l) {
   cancel(l);
@@ -112,138 +112,25 @@ function stop(l) {
 }
 function launchColumn(i) {
   if (i >= 0 && i < COLUMNS) {
-    cue(show.layers.map((l) => [l, slot(i)]));
+    cue(
+      show.layers.map((l) => [l, slot(i)]),
+      true,
+    );
   }
 }
 function deck() {
   window.dispatchEvent(new Event("studio-update"));
-  const grid = $("deck");
-  grid.replaceChildren();
-  const head = el("div", "track trackhead");
-  head.append(el("span", "muted", "LAYER / COLUMN"));
-  for (let i = 0; i < COLUMNS; i++) {
-    const b = button("▶  " + (i + 1), () => launchColumn(i));
-    b.title = "Launch column " + (i + 1);
-    head.append(b);
-  }
-  grid.append(head);
-  for (let j = show.layers.length - 1; j >= 0; j--) {
-    const l = show.layers[j],
-      row = el("div", "track"),
-      lead = el("div", "trackname");
-    const pick = button(
-      l.name,
-      () => {
-        li = j;
-        deck();
-        inspector();
-      },
-      j === li ? "on" : "",
-    );
-    const halt = button("■", () => stop(l));
-    halt.title = "Stop " + l.name;
-    lead.append(pick, halt);
-    row.append(lead);
-    l.clips.slice(slot(0), slot(0) + COLUMNS).forEach((clip, i) => {
-      const b = el(
-        "button",
-        "slot" +
-          (clip ? "" : " empty") +
-          (j === li && si === i ? " selected" : "") +
-          (l.active === slot(i) ? " playing" : ""),
-      );
-      b.title =
-        l.name +
-        " · " +
-        (i + 1) +
-        " · " +
-        (clip?.name || "Empty") +
-        " (Shift-click to select)";
-      b.setAttribute("aria-label", b.title);
-      if (clip) {
-        const uri =
-          thumbs[clip.name] && clip.kind === "generator"
-            ? thumbs[clip.name]
-            : clip.kind === "image"
-              ? "stage-media://" + clip.id + "/"
-              : null;
-        if (uri) {
-          const im = el("img");
-          im.alt = "";
-          im.src = uri;
-          b.append(im);
-        } else b.append(el("i", "kind", clip.kind === "audio" ? "♫" : "▷"));
-        b.append(el("span", "", clip.name));
-      } else b.textContent = "+";
-      b.onclick = (e) => {
-        li = j;
-        si = i;
-        if (clip && !e.shiftKey) cue([[l, slot(i)]]);
-        deck();
-        inspector();
-      };
-      row.append(b);
-    });
-    grid.append(row);
-  }
-  $("selection").textContent =
-    layer().name +
-    "  /  Slot " +
-    (si + 1) +
-    (pending.has(layer()) ? "  ·  Cue queued" : "");
-  $("clearClip").disabled = !layer().clips[slot()];
-  $("previewClip").disabled =
-    !layer().clips[slot()] || layer().clips[slot()].kind === "camera";
-  $("add").disabled = show.layers.length >= 8;
-  $("remove").disabled = show.layers.length === 1;
 }
-const names = {
-  panX: "Pan X",
-  panY: "Pan Y",
-  rotate: "Rotation",
-  hue: "Hue shift",
-  react: "Audio zoom",
-};
 function inspector() {
-  const l = layer();
-  $("layerTag").textContent = "L" + (li + 1);
-  $("layerName").value = l.name;
-  $("blend").value = l.blend;
-  $("fit").value = l.fit;
-  $("side").value = l.side;
   $("layerUp").disabled = li === show.layers.length - 1;
   $("layerDown").disabled = li === 0;
-  for (const k of Object.keys(FX)) {
-    $("fx-" + k).value = l[k];
-    $("val-" + k).textContent = l[k];
-  }
-  for (const [k, on] of [
-    ["loop", l.loop],
-    ["mute", l.muted],
-    ["pause", mixer.tracks.get(l)?.paused],
-    ["blackout", black],
-  ])
-    $(k).classList.toggle("on", !!on);
-  $("pause").disabled = !mixer.tracks.has(l);
-  $("live").textContent = black ? "● BLACKOUT" : "● LIVE";
+  $("pause").disabled = !mixer.tracks.has(layer());
+  deck();
 }
 function showUI() {
   bankMenu();
-  $("cross").value = show.cross;
-  $("master").value = show.master;
-  $("bpm").value = show.bpm;
-  $("quant").value = show.quant;
-  $("fade").value = show.fade;
   $("resolution").value = show.width;
   $("frameRate").value = show.frameRate;
-  $("format").textContent =
-    show.width +
-    " × " +
-    (show.width * 9) / 16 +
-    "  /  " +
-    show.frameRate +
-    " FPS target";
-  deck();
   inspector();
 }
 function install(data, name) {
@@ -267,78 +154,13 @@ function install(data, name) {
   cornerFields();
   mapOutput();
 }
-for (const blend of BLENDS)
-  $("blend").add(
-    option(
-      blend,
-      { "source-over": "Normal", lighter: "Add" }[blend] ||
-        blend[0].toUpperCase() + blend.slice(1),
-    ),
-  );
-for (const [k, [min, max, , step]] of Object.entries(FX)) {
-  const label = el(
-      "label",
-      "slider",
-      names[k] || k[0].toUpperCase() + k.slice(1),
-    ),
-    input = el("input"),
-    value = el("output");
-  input.type = "range";
-  input.min = min;
-  input.max = max;
-  input.step = step;
-  input.id = "fx-" + k;
-  value.id = "val-" + k;
-  input.oninput = () => {
-    layer()[k] = Number(input.value);
-    value.textContent = layer()[k];
-    mark();
-  };
-  label.append(input, value);
-  $("params").append(label);
-}
 for (const name of PRESETS) {
   const cv = el("canvas");
   cv.width = 160;
   cv.height = 90;
   drawPreset(cv.getContext("2d"), name, 160, 90, 1);
   thumbs[name] = cv.toDataURL();
-  const b = el("button", "preset"),
-    im = el("img");
-  im.alt = "";
-  im.src = thumbs[name];
-  b.append(im, el("span", "", name));
-  b.onclick = () => {
-    const l = layer();
-    cancel(l);
-    l.clips[slot()] = { kind: "generator", name };
-    start(l, slot());
-    deck();
-    inspector();
-    mark();
-  };
-  $("sources").append(b);
 }
-$("layerName").onchange = () => {
-  layer().name = $("layerName").value.trim() || "Layer " + (li + 1);
-  deck();
-  inspector();
-  mark();
-};
-for (const k of ["fit", "blend", "side"])
-  $(k).onchange = () => {
-    layer()[k] = $(k).value;
-    mark();
-  };
-for (const [id, k] of [
-  ["loop", "loop"],
-  ["mute", "muted"],
-])
-  act(id, () => {
-    layer()[k] = !layer()[k];
-    inspector();
-    mark();
-  });
 act("pause", () => {
   mixer.pause(layer());
   inspector();
@@ -458,10 +280,8 @@ for (const [id, collect] of [
   });
 function master(v) {
   show.master = bounded(v, 0, 1, 1);
-  $("master").value = show.master;
   mark();
 }
-$("master").oninput = () => master(Number($("master").value));
 function blackout(v) {
   window.dispatchEvent(new Event("studio-update"));
   black = v;
@@ -469,12 +289,10 @@ function blackout(v) {
 }
 act("blackout", () => blackout(!black));
 function tempo(v) {
-  show.bpm = bounded(v, 30, 300, 120);
-  $("bpm").value = show.bpm;
+  show.bpm = bounded(v, 20, 500, 120);
   epoch = performance.now();
   mark();
 }
-$("bpm").onchange = () => tempo(Number($("bpm").value));
 act("tap", () => {
   const t = performance.now();
   if (t - taps.at(-1) > 2000) taps.length = 0;
@@ -483,16 +301,6 @@ act("tap", () => {
   if (taps.length >= 2)
     tempo(Math.round((60000 * (taps.length - 1)) / (t - taps[0])));
 });
-for (const k of ["quant", "fade"])
-  $(k).onchange = () => {
-    show[k] = Number($(k).value);
-    mark();
-  };
-$("seek").oninput = () => {
-  const m = mixer.media(layer());
-  if (m && Number.isFinite(m.duration))
-    m.currentTime = m.duration * Number($("seek").value);
-};
 function tick(t) {
   if (t - tick.last >= 1000 / show.frameRate - 1) {
     try {
@@ -501,33 +309,26 @@ function tick(t) {
       if (mixer.gpu?.ready) {
         mixer.gpu.ready = false;
         say("Switched to Canvas 2D · " + err.message, true);
-      } else throw err;
+      } else {
+        say(err.message, true);
+        tick.last = t;
+        return;
+      }
     }
     mixer.frames = (mixer.frames || 0) + 1;
     tick.last = t;
   }
-  if (t - tick.ui > 110) {
-    $("meter").value = mixer.level || 0;
-    const m = mixer.media(layer()),
-      ok =
-        m instanceof HTMLMediaElement &&
-        Number.isFinite(m.duration) &&
-        m.duration > 0;
-    $("seek").disabled = !ok;
-    if (ok) {
-      if (document.activeElement !== $("seek"))
-        $("seek").value = m.currentTime / m.duration;
-      $("time").textContent = clockLabel(m.currentTime);
-    } else {
-      $("time").textContent = "—";
-      $("seek").value = 0;
-    }
-    tick.ui = t;
-  }
-  requestAnimationFrame(tick);
 }
 tick.last = -100;
-tick.ui = -100;
+function drawFrame() {
+  requestAnimationFrame(drawFrame);
+  tick(performance.now());
+}
+// A hidden window may receive no animation callbacks at all.
+setInterval(() => {
+  const now = performance.now();
+  if (now - tick.last > 1000 / show.frameRate + 5) tick(now);
+}, 10);
 function bankMenu() {
   const base = $("banks");
   base.replaceChildren();
@@ -544,6 +345,7 @@ $("banks").onchange = () => {
 };
 act("addBank", () => {
   if (show.banks.length >= 16) return;
+  show.columnRules.push(...Array.from({ length: COLUMNS }, () => rules()));
   show.banks.push("Deck " + (show.banks.length + 1));
   for (const l of show.layers) l.clips.push(...Array(COLUMNS).fill(null));
   show.bank = show.banks.length - 1;
@@ -581,6 +383,7 @@ act("removeBank", () => {
     } else if (l.active >= first + COLUMNS) l.active -= COLUMNS;
     l.clips.splice(first, COLUMNS);
   }
+  show.columnRules.splice(first, COLUMNS);
   show.banks.splice(show.bank, 1);
   show.bank = Math.min(show.bank, show.banks.length - 1);
   si = 0;
@@ -602,10 +405,6 @@ for (const [id, offset] of [
     inspector();
     mark();
   });
-$("cross").oninput = () => {
-  show.cross = Number($("cross").value);
-  mark();
-};
 function cornerFields() {
   const box = $("corners");
   box.replaceChildren();
@@ -815,7 +614,6 @@ function midiTiming(id, code, t) {
         const rounded = Math.round(bpm * 10) / 10;
         if (show.bpm !== rounded) {
           show.bpm = rounded;
-          $("bpm").value = rounded;
           mark();
         }
       }
@@ -958,4 +756,4 @@ document.addEventListener("keydown", (e) => {
   }
 });
 install(demo(), "First light");
-requestAnimationFrame(tick);
+requestAnimationFrame(drawFrame);

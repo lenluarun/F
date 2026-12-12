@@ -11,3 +11,20 @@ await build({
   },
 });
 copyFileSync("node_modules/ws/LICENSE", "studio/desk/ws-LICENSE.txt");
+for (const name of ["node-forge", "qrcode-generator"]) {
+  await build({
+    stdin: {
+      contents: 'module.exports=require("' + name + '")',
+      resolveDir: process.cwd(),
+    },
+    bundle: true,
+    platform: "node",
+    outfile: "studio/desk/" + name + ".cjs",
+  });
+  copyFileSync(
+    "node_modules/" +
+      name +
+      (name === "node-forge" ? "/LICENSE" : "/README.md"),
+    "studio/desk/" + name + "-notice.txt",
+  );
+}

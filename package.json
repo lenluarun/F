@@ -1,6 +1,6 @@
 {
   "name": "lenlu-stageworks-desktop",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "scripts": {
     "build": "tsc -p console/tsconfig.json && vite build --config console/vite.config.mts && node scripts/bundle-control.mjs",
@@ -9,6 +9,8 @@
   },
   "dependencies": {
     "mediabunny": "^1.66.6",
+    "node-forge": "^1.4.4",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "ws": "^8.23.2",

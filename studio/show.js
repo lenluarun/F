@@ -133,10 +133,29 @@ function validTimecode(value) {
     /^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d:[0-2]\d$/.test(value)
   );
 }
+function rules(o) {
+  return {
+    label: String(o?.label || "").slice(0, 24),
+    color: [
+      "#3b82f6",
+      "#a855f7",
+      "#f59e0b",
+      "#22c55e",
+      "#14b8a6",
+      "#ec4899",
+    ].includes(o?.color)
+      ? o.color
+      : "",
+    fader: typeof o?.fader === "boolean" ? o.fader : null,
+    snap: [0, 0.25, 0.5, 1, 2, 4, 8, 16].includes(o?.snap) ? o.snap : null,
+    ignore: typeof o?.ignore === "boolean" ? o.ignore : null,
+  };
+}
 function sanitizeClip(c) {
   const n = normalizeClip(c);
   if (!n) return null;
   const p = c.params || {};
+  Object.assign(n, rules(c));
   n.ltc = validTimecode(c.ltc) ? c.ltc : "";
   n.params = readLook(p);
   if (["Forward", "Reverse", "Ping pong", "Random"].includes(p.direction))
@@ -215,9 +234,13 @@ function normalize(input) {
   out.notes = String(input.notes ?? "").slice(0, 16000);
   out.effect = readLook(input.effect);
   out.groups = Array.from({ length: 4 }, (_, i) => ({
+    ...rules(input.groups?.[i]),
     ...readLook(input.groups?.[i]),
     opacity: bounded(input.groups?.[i]?.opacity, 0, 1, 1),
   }));
+  out.columnRules = Array.from({ length: out.banks.length * COLUMNS }, (_, i) =>
+    rules(input.columnRules?.[i]),
+  );
   out.cross = bounded(input.cross, 0, 1, 0.5);
   out.layers = input.layers.map((l, i) => {
     const n = baseLayer(i + 1, out.banks.length);
@@ -246,6 +269,7 @@ function normalize(input) {
         : -1;
     for (const [k, [min, max, def]] of Object.entries(FX))
       n[k] = bounded(l[k], min, max, def);
+    Object.assign(n, rules(l));
     n.group = Number.isInteger(l.group) ? bounded(l.group, 0, 4, 0) : 0;
     n.effect = readLook(l.effect);
     const mod = l.mod || {};
@@ -275,8 +299,10 @@ function normalize(input) {
   out.speed = bounded(input.speed, 0.1, 4, 1);
   out.frameRate = input.frameRate === 60 ? 60 : 30;
   out.master = bounded(input.master, 0, 1, 1);
-  out.bpm = bounded(input.bpm, 30, 300, 120);
-  out.quant = [0, 0.5, 1, 4].includes(input.quant) ? input.quant : 0;
+  out.bpm = bounded(input.bpm, 20, 500, 120);
+  out.quant = [0, 0.25, 0.5, 1, 2, 4, 8, 16].includes(input.quant)
+    ? input.quant
+    : 0;
   out.fade = [0, 0.25, 0.5, 1, 2].includes(input.fade) ? input.fade : 0.5;
   out.corners = validMap(input.corners) ? input.corners : mapping();
   return out;

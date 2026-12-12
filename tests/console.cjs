@@ -78,6 +78,11 @@ const assert = require("node:assert/strict"),
       ),
       true,
     );
+    await desk.evaluate(
+      async (enabled) =>
+        mixer.configureGPU(enabled ? "high-performance" : "off", true),
+      !!(process.env.STUDIO_SOFTWARE_GPU || process.env.STUDIO_REQUIRE_GPU),
+    );
     await part.getByRole("textbox", { name: "Search media" }).fill("phase");
     assert.equal(await part.locator(".asset").count(), 1);
     await part.locator(".asset").dragTo(

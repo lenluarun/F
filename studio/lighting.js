@@ -150,7 +150,6 @@ stage.onLevels((values) => {
   if (values[0] !== artLast[0]) master(values[0] / 255);
   if (values[1] !== artLast[1]) {
     show.cross = values[1] / 255;
-    $("cross").value = show.cross;
     mark();
   }
   if (values.length >= 3 && values[2] !== artLast[2])

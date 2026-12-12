@@ -2,9 +2,19 @@
 
 Stageworks is a standalone desktop visual performance mixer from Lenlu Groups. Launch local clips to music, mix up to eight layers and send the composition fullscreen to a projector. The first launch opens **First light**, a playable show with 73 animated source choices and a small original sample pack.
 
+**[Read the operator manual](docs/Manual.md)** · Developed by Arunesh for Lenlu Groups. In the app, choose **Help → User manual** for the offline edition.
+
+## New in the 1.2 preview
+
+- **Workspace** resizes and reorders the dock. Drag panel seams, save a preset and choose preview size, fit or frame rate.
+- **GPU** lists local graphics information and requests permission for WebGPU. Canvas 2D is the default. Device preferences are subject to operating system support.
+- **Remote** starts a password-protected HTTPS controller. Choose a LAN address, set a password and scan the displayed QR code. Check the certificate fingerprint before connecting. Stop and revoke sessions from the desk. Use only a trusted private network.
+- Right-click clips, layers, monitors, columns and other surfaces for commands. Preview and trim has separate start and end handles. Launch rules support inherited timing, fader restart and column participation.
+- The single desk starts directly. Background playback continues when the control window is minimized. Test your real projector and disable computer sleep during a show.
+
 ## Install on Windows
 
-Download **Lenlu-Stageworks-Setup-1.1.0-x64.exe** from the [Stageworks preview release](https://github.com/lenluarun/F/releases/tag/stageworks-v1.1.0). Run the installer, then open **Lenlu Groups → Stageworks** in Start. The installer includes the application, media runtime, demo sources and this guide. It installs under your Windows account and runs offline. The distribution is unsigned.
+Download **Lenlu-Stageworks-Setup-1.2.0-x64.exe** from the [Stageworks preview release](https://github.com/lenluarun/F/releases/tag/stageworks-v1.2.0). Run the installer, then open **Lenlu Groups → Stageworks** in Start. The installer includes the application, media runtime, demo sources and this guide. It installs under your Windows account and runs offline. The distribution is unsigned.
 
 For portable use, extract the entire Windows x64 ZIP and open **Stageworks.exe** inside the extracted folder. Keep its DLLs and resources alongside the executable. The target platform is 64-bit Windows 10 (build 19041 or later) and Windows 11. On a show computer, try your clips and displays at the intended resolution before going live.
 
@@ -21,13 +31,13 @@ The Source ZIP contains the full source, WGSL shaders, compiled frontend, sample
 3. Move a layer opacity slider or try **Screen** blending. **M** mutes its picture, **S** solos it, **B** bypasses it, and the speaker button mutes its audio. **A | B** cycles crossfader routing. Press **1** through **9**, or **0** for column 10, to cue a whole column. Empty slots keep playing their current source.
 4. Use **Tap** and select a quantize interval to launch on the next beat or bar. **Sync** opens MIDI clock settings. **Resync** aligns the downbeat now. In the Clip inspector, click an empty cue button to store the Preview playhead. Click it again to jump, or Shift-click to overwrite it.
 5. Choose **Output → Display and corner pin** to select an extended display and set program resolution and frame rate. **Open output** sends the show there. Escape closes the output window. In **Record**, capture the mixed program and audio as WebM or save a PNG.
-6. Choose **Composition → Save show** or **Collect show and media**. The studio reads eight-column Stageworks 1.0 projects and maps their assignments and active clips to ten-column decks. Save a new copy for use with 1.1.
+6. Choose **Composition → Save show** or **Collect show and media**. The studio reads eight-column Stageworks 1.0 projects and maps their assignments and active clips to ten-column decks. Save a new copy for use with 1.2.
 
-The Studio and Classic desks share playback, media, cues, settings and the show file. Switch under **View → Classic desk** and return using **Studio desk**. The diamond beside a layer parameter learns a MIDI CC from the next controller movement. Click an assigned diamond to clear it. Preview audio has its own listening level on the default output device and stays outside the program recording. Timecode displays elapsed media time at 30 non-drop frames per second.
+The diamond beside a layer parameter learns a MIDI CC from the next controller movement. Click an assigned diamond to clear it. Preview audio has its own listening level on the default output device and stays outside the program recording. Timecode displays elapsed media time at 30 non-drop frames per second.
 
 ## Rendering and meters
 
-Studio uses WebGPU for compositing when the device supports it. The pipeline handles affine transforms, crossfader weights and six blend modes. Common MP4, QuickTime and Matroska video tracks use renderer-local demuxing and WebCodecs when available; Chromium media playback handles audio and fallback picture. Eligible video frames go straight to the GPU as external textures. Layer filters or device loss use the Canvas 2D compositor. Frame rate is a target. Measured program FPS, CPU, system RAM and audio format appear in the header. NVIDIA GPU load and memory require nvidia-smi. Unavailable readings display a dash.
+Studio can use WebGPU for compositing after opt-in on compatible devices. The pipeline handles affine transforms, crossfader weights and six blend modes. With the additional decoder enabled, supported MP4, QuickTime and Matroska video tracks use renderer-local demuxing and WebCodecs when available; Chromium media playback handles audio and fallback picture. Eligible video frames go straight to the GPU as external textures. Layer filters or device loss use the Canvas 2D compositor. Frame rate is a target. Measured program FPS, CPU, system RAM and audio format appear in the header. NVIDIA GPU load and memory require nvidia-smi. Unavailable readings display a dash.
 
 The master audio worklet measures left/right RMS and a four-times oversampled intersample-peak estimate at approximately 60 updates per second. A silent show reads silence. Open the layer inspector's Audio controls to change the mix.
 
@@ -90,7 +100,7 @@ With Python 3 and a separate FFmpeg installation, run `python scripts/ingest.py 
 
 ## Scope
 
-The 1.1 preview includes the Electron studio with 16 decks, eight layers, 30 GLSL looks, nine original generators and 64 shape/motion presets. The separate Qt single-clip player is supplied as source. Native HAP/DXV acceleration, dedicated capture and sharing SDKs, DJ links, VST3 and FFGL hosting and the four-hour 4K qualification remain open. The macOS packages require a macOS version supported by Electron 45. See [phase inventory, architecture, licensing and acceptance tests](docs/Phases.md).
+The 1.2 preview includes the Electron studio with 16 decks, eight layers, 30 GLSL looks, nine original generators and 64 shape/motion presets. The separate Qt single-clip player is supplied as source. Native HAP/DXV acceleration, dedicated capture and sharing SDKs, DJ links, VST3 and FFGL hosting and the four-hour 4K qualification remain open. The macOS packages require a macOS version supported by Electron 45. See [phase inventory, architecture, licensing and acceptance tests](docs/Phases.md).
 
 ## Build and verification
 

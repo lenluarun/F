@@ -55,6 +55,7 @@ act("previewClip", () => {
   box.replaceChildren();
   $("previewTitle").textContent = clip.name;
   const timed = clip.kind === "video" || clip.kind === "audio";
+  $("edges").hidden = true;
   $("trim").hidden = !timed;
   $("cueHint").textContent = timed
     ? "Silent preview. Set the playback range for this cue in seconds."
@@ -92,6 +93,9 @@ act("previewClip", () => {
       media.addEventListener(
         "loadedmetadata",
         () => {
+          if (previewMedia !== media || !Number.isFinite(media.duration))
+            return;
+          setupEdges(media);
           if (clip.inPoint && clip.inPoint < media.duration)
             media.currentTime = clip.inPoint;
         },
@@ -149,3 +153,56 @@ $("preview").onclose = () => {
 
 act("guide", () => $("help").showModal());
 act("closeGuide", () => $("help").close());
+function setupEdges(media) {
+  const a = $("inPoint"),
+    b = $("outPoint"),
+    left = $("leftEdge"),
+    right = $("rightEdge"),
+    d = media.duration;
+  $("edges").hidden = false;
+  left.max = right.max = d;
+  const end = () => (b.value === "" ? d : b.valueAsNumber);
+  function update() {
+    left.value = a.value;
+    right.value = end();
+    $("spanBar").style.background =
+      "linear-gradient(to right,#354359 " +
+      (100 * left.value) / d +
+      "%,#00d4ff 0 " +
+      (100 * right.value) / d +
+      "%,#354359 0)";
+  }
+  function setEdge(side, v) {
+    if (side === left) a.value = Math.max(0, Math.min(v, end() - 0.001));
+    else b.value = Math.min(d, Math.max(+a.value + 0.001, v));
+    update();
+    media.currentTime =
+      side === left ? +a.value : Math.max(+a.value, end() - 0.25);
+  }
+  for (const x of [left, right]) x.oninput = () => setEdge(x, x.valueAsNumber);
+  a.oninput = b.oninput = update;
+  $("setLeft").onclick = () => setEdge(left, media.currentTime);
+  $("setRight").onclick = () => setEdge(right, media.currentTime);
+  $("fullRange").onclick = () => {
+    a.value = 0;
+    b.value = "";
+    media.currentTime = 0;
+    update();
+  };
+  media.ontimeupdate = () => {
+    if (
+      media === previewMedia &&
+      !media.paused &&
+      end() > +a.value &&
+      media.currentTime >= end()
+    )
+      media.currentTime = +a.value;
+  };
+  media.onended = () => {
+    if (media === previewMedia && end() > +a.value) {
+      media.currentTime = +a.value;
+      media.play().catch(() => {});
+    }
+  };
+  update();
+}

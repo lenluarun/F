@@ -1,5 +1,5 @@
 "use strict";
-// Both desks operate on the same show, active playback sources and native dialogs.
+
 const catalog = new Map(),
   inputKeys = new Set([
     "solo",
@@ -16,11 +16,6 @@ let cueVolume = 0,
   learnTarget = null;
 const refreshDesk = () => window.dispatchEvent(new Event("studio-update"));
 const assetKey = (c) => c.id || c.kind + "/" + c.name;
-function setDesk(active) {
-  document.body.classList.toggle("studio-mode", active);
-  refreshDesk();
-}
-$("deskView").onclick = () => setDesk(true);
 function choose(row, col, fire = false) {
   if (!show.layers[row] || col < 0 || col >= COLUMNS) return;
   li = row;
@@ -32,6 +27,14 @@ function choose(row, col, fire = false) {
 function changeLayer(index, key, value) {
   const l = show.layers[index];
   if (!l || !inputKeys.has(key)) return;
+  if (
+    key === "opacity" &&
+    l.opacity === 0 &&
+    value > 0 &&
+    l.active >= 0 &&
+    (l.clips[l.active]?.fader ?? l.fader ?? show.groups[l.group - 1]?.fader)
+  )
+    start(l, l.active);
   l[key] = value;
   mark();
   inspector();
@@ -122,7 +125,7 @@ window.studio = {
     $(id)?.click();
     setTimeout(refreshDesk, 0);
   },
-  classic: () => setDesk(false),
+
   column(i) {
     si = i;
     launchColumn(i);

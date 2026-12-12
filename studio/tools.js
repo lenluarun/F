@@ -250,11 +250,11 @@ document.addEventListener("keydown", (e) => {
     closeScreens();
   }
 });
-let api = null,
-  apiTimer;
+let network = null,
+  api = null;
 function sendState() {
-  if (!api) return;
-  stage.controlState({
+  if (!api && !network?.url) return;
+  const data = {
     master: show.master,
     cross: show.cross,
     volume: show.volume,
@@ -265,16 +265,27 @@ function sendState() {
       opacity: l.opacity,
       active: l.active < 0 ? null : (l.active % COLUMNS) + 1,
     })),
-  });
+  };
+  if (api) stage.controlState(data);
+  if (network?.url) stage.remoteState(data);
 }
-stage.onCommand(({ action, value }) => {
-  if (!api) return;
+function handleCommand({ action, value }) {
   if (action === "column") launchColumn(value - 1);
   else if (action === "blackout") blackout(value);
   else if (["master", "cross", "volume", "bpm"].includes(action))
     window.studio.changeShow(action, value);
   else window.studio.transport(action);
+}
+stage.onCommand((c) => {
+  if (api) handleCommand(c);
 });
+stage.onRemote((c) => {
+  if (network?.url) {
+    handleCommand(c);
+    sendState();
+  }
+});
+setInterval(sendState, 250);
 function apiPanel(section) {
   const box = section("Local REST and WebSocket control");
   const toggle = button(
@@ -283,10 +294,9 @@ function apiPanel(section) {
       toggle.disabled = true;
       try {
         api = await stage.control(!api);
-        clearInterval(apiTimer);
+
         if (api) {
           sendState();
-          apiTimer = setInterval(sendState, 250);
         }
         if (panel.open) openTools();
       } catch (e) {

@@ -22,7 +22,7 @@ function CellCaption({ clip }: { clip: Clip }) {
           String(Math.floor(t % 60)).padStart(2, "0") +
           " · "
         : ""}
-      {clip.name}
+      {clip.label || clip.name}
     </span>
   );
 }
@@ -56,9 +56,9 @@ function Row({ l, i }: { l: Layer; i: number }) {
     if (c) host.assign(c, i, col);
   }
   return (
-    <div className="track">
+    <div className="track" data-row={i}>
       <div className={"trackCtrl " + (s.li === i ? "chosen" : "")}>
-        <span className="colorBar" style={{ background: colors[i] }}>
+        <span className="colorBar" style={{ background: l.color || colors[i] }}>
           L{i + 1}
         </span>
         <div className="trackTools">
@@ -135,6 +135,10 @@ function Row({ l, i }: { l: Layer; i: number }) {
           return (
             <button
               key={col}
+              style={
+                c?.color ? { borderBottom: "3px solid " + c.color } : undefined
+              }
+              data-col={col}
               className={
                 "cell " +
                 (l.active === base + col ? "playing " : "") +
@@ -195,13 +199,19 @@ export function Deck() {
         <div className="cellRow">
           {columns.map((i) => (
             <button
+              style={{
+                borderTopColor:
+                  s.show.columnRules[s.show.bank * 10 + i]?.color || undefined,
+              }}
+              data-col={i}
               className={"col " + (s.si === i ? "active" : "")}
               key={i}
               onClick={() => host.column(i)}
               aria-label={"Launch column " + (i + 1)}
             >
               <strong>
-                COL {i + 1}
+                {s.show.columnRules[s.show.bank * 10 + i]?.label ||
+                  "COL " + (i + 1)}
                 <small>＋</small>
               </strong>
               <span>

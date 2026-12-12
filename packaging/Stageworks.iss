@@ -1,7 +1,7 @@
 [Setup]
 AppId={{76994B09-604F-46D1-A4B9-74B8CDF575E7}
 AppName=Lenlu Stageworks
-AppVersion=1.1.0
+AppVersion=1.2.0
 AppPublisher=Lenlu Groups
 DefaultDirName={localappdata}\Programs\Lenlu Stageworks
 DefaultGroupName=Lenlu Groups
@@ -16,7 +16,7 @@ DisableProgramGroupPage=yes
 Compression=lzma2/fast
 SolidCompression=yes
 OutputDir=..\dist
-OutputBaseFilename=Lenlu-Stageworks-Setup-1.1.0-x64
+OutputBaseFilename=Lenlu-Stageworks-Setup-1.2.0-x64
 
 [Tasks]
 Name: desktopicon; Description: "Create a desktop shortcut"; Flags: unchecked

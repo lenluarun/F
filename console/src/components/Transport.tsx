@@ -60,8 +60,8 @@ export function Transport() {
           <input
             type="number"
             aria-label="Tempo BPM"
-            min="30"
-            max="300"
+            min="20"
+            max="500"
             step="0.5"
             value={sh.bpm}
             onChange={(e) => host.changeShow("bpm", +e.target.value)}
@@ -99,9 +99,13 @@ export function Transport() {
         >
           {[
             [0, "Off"],
+            [0.25, "¼ beat"],
             [0.5, "½ beat"],
             [1, "1 beat"],
+            [2, "2 beats"],
             [4, "1 bar"],
+            [8, "2 bars"],
+            [16, "4 bars"],
           ].map(([v, n]) => (
             <option key={v} value={v}>
               Quantize · {n}

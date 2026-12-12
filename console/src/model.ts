@@ -8,7 +8,8 @@ export type Params = {
   zoom?: number;
   rotate?: number;
 };
-export type Clip = {
+type Label = { label?: string; color?: string };
+export type Clip = Label & {
   kind: "generator" | "image" | "video" | "audio" | "camera";
   name: string;
   id?: string;
@@ -18,7 +19,7 @@ export type Clip = {
   inPoint?: number;
   outPoint?: number;
 };
-export type Layer = {
+export type Layer = Label & {
   name: string;
   active: number;
   clips: (Clip | null)[];
@@ -32,22 +33,23 @@ export type Layer = {
   loop: boolean;
   controls?: Record<string, number>;
 } & Record<
-  | "opacity"
-  | "volume"
-  | "speed"
-  | "panX"
-  | "panY"
-  | "zoom"
-  | "rotate"
-  | "hue"
-  | "saturation"
-  | "brightness"
-  | "contrast"
-  | "blur"
-  | "react",
-  number
->;
+    | "opacity"
+    | "volume"
+    | "speed"
+    | "panX"
+    | "panY"
+    | "zoom"
+    | "rotate"
+    | "hue"
+    | "saturation"
+    | "brightness"
+    | "contrast"
+    | "blur"
+    | "react",
+    number
+  >;
 export type Show = {
+  columnRules: Label[];
   layers: Layer[];
   banks: string[];
   bank: number;
@@ -86,7 +88,9 @@ type Track = {
 type Runtime = {
   gpu: unknown;
   gpuError?: string;
-  openFrames: (url: string) => unknown;
+  monitor?: { fps: number; quality: number; fit: string; monitor: string };
+  configureGPU?: (mode: string, codec: boolean) => Promise<void>;
+  openFrames?: (url: string) => unknown;
   frames?: number;
   backend?: string;
   ac?: AudioContext;
@@ -94,6 +98,7 @@ type Runtime = {
   tracks: Map<Layer, Track>;
 };
 type Host = {
+  can: (id: string) => boolean;
   snapshot: () => Snap;
   mediaURL: (c: Clip) => string;
   drawPreset: (
@@ -110,7 +115,7 @@ type Host = {
   changeShow: (k: string, v: number) => void;
   changeClip: (k: string, v: unknown) => void;
   command: (id: string) => void;
-  classic: () => void;
+
   column: (i: number) => void;
   eject: (i: number) => void;
   setCueMix: (v: number) => void;

@@ -25,12 +25,12 @@ if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 [IO.Compression.ZipFile]::ExtractToDirectory($runtime, $stage)
 $exe = Join-Path $stage 'Stageworks.exe'
 Rename-Item (Join-Path $stage 'electron.exe') 'Stageworks.exe'
-& $edit $exe --set-icon "$PSScriptRoot/studio/assets/Stageworks.ico" --set-version-string ProductName 'Lenlu Stageworks' --set-version-string FileDescription 'Lenlu Stageworks' --set-version-string CompanyName 'Lenlu Groups' --set-version-string OriginalFilename 'Stageworks.exe' --set-file-version 1.1.0 --set-product-version 1.1.0
+& $edit $exe --set-icon "$PSScriptRoot/studio/assets/Stageworks.ico" --set-version-string ProductName 'Lenlu Stageworks' --set-version-string FileDescription 'Lenlu Stageworks' --set-version-string CompanyName 'Lenlu Groups' --set-version-string OriginalFilename 'Stageworks.exe' --set-file-version 1.2.0 --set-product-version 1.2.0
 if ($LASTEXITCODE) { throw 'Could not brand the Windows executable' }
 Copy-Item -Recurse studio (Join-Path $stage 'resources/app')
 Copy-Item -Recurse docs (Join-Path $stage 'docs')
 Copy-Item README.md (Join-Path $stage 'README.md')
-$portable = Join-Path $dist 'Lenlu-Stageworks-1.1.0-Windows-x64.zip'
+$portable = Join-Path $dist 'Lenlu-Stageworks-1.2.0-Windows-x64.zip'
 if (Test-Path $portable) { Remove-Item $portable }
 [IO.Compression.ZipFile]::CreateFromDirectory($stage, $portable, [IO.Compression.CompressionLevel]::Optimal, $true)
 $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'

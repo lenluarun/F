@@ -42,7 +42,20 @@ export function Monitors() {
     };
     let wasPlaying: boolean | undefined;
     const draw = (t: number) => {
-      gc.drawImage(host.program, 0, 0, 320, 180);
+      const settings = host.runtime.monitor;
+      if (t - last < 1000 / (settings?.fps || 24) - 1) {
+        raf = requestAnimationFrame(draw);
+        return;
+      }
+      const width = settings?.quality || 320;
+      for (const ctx of [gc, pc])
+        if (ctx.canvas.width !== width) {
+          ctx.canvas.width = width;
+          ctx.canvas.height = (width * 9) / 16;
+          ctx.setTransform(width / 320, 0, 0, width / 320, 0, 0);
+        }
+      if (settings?.monitor !== "Preview")
+        gc.drawImage(host.program, 0, 0, 320, 180);
       const elapsed = (t - last) / 1000;
       last = t;
       if (control.current.playing) phase += elapsed;
@@ -58,6 +71,12 @@ export function Monitors() {
           if (wasPlaying) void media.play().catch(() => {});
           else media.pause();
         }
+        if (
+          media.readyState >= 1 &&
+          (media.currentTime < (clip?.inPoint || 0) ||
+            (clip?.outPoint && media.currentTime >= clip.outPoint))
+        )
+          media.currentTime = clip?.inPoint || 0;
         phase = media.currentTime;
       }
       const camera =
@@ -85,14 +104,19 @@ export function Monitors() {
         (source instanceof HTMLImageElement ||
           source instanceof HTMLVideoElement)
       ) {
-        const z = Math.min(320 / w, 180 / h);
-        pc.drawImage(
-          source,
-          (320 - w * z) / 2,
-          (180 - h * z) / 2,
-          w * z,
-          h * z,
+        const z = (settings?.fit === "Fill" ? Math.max : Math.min)(
+          320 / w,
+          180 / h,
         );
+        if (settings?.fit === "Stretch") pc.drawImage(source, 0, 0, 320, 180);
+        else
+          pc.drawImage(
+            source,
+            (320 - w * z) / 2,
+            (180 - h * z) / 2,
+            w * z,
+            h * z,
+          );
       }
       if (clip?.kind === "audio") {
         pc.fillStyle = "#5ce7e2";
@@ -139,7 +163,14 @@ export function Monitors() {
           ⊞
         </button>
       </div>
-      <div className="monitorPic">
+      <div
+        className="monitorPic"
+        onDoubleClick={(e) => {
+          if (document.fullscreenElement) void document.exitFullscreen();
+          else
+            void e.currentTarget.querySelector(".screen")?.requestFullscreen();
+        }}
+      >
         <Meter vertical side={0} />
         <div className={"screen " + (grid ? "gridOn" : "")}>
           <canvas width="320" height="180" ref={pg} />
@@ -159,7 +190,14 @@ export function Monitors() {
         <b>Preview monitor</b>
         <span>{clip?.name || "Empty slot"}</span>
       </div>
-      <div className="monitorPic">
+      <div
+        className="monitorPic"
+        onDoubleClick={(e) => {
+          if (document.fullscreenElement) void document.exitFullscreen();
+          else
+            void e.currentTarget.querySelector(".screen")?.requestFullscreen();
+        }}
+      >
         <div className="screen">
           <canvas width="320" height="180" ref={pv} />
         </div>

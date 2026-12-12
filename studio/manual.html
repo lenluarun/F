@@ -1,0 +1,536 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Stageworks · Operator manual</title>
+<style>html{color-scheme:dark}body{font:15px/1.65 system-ui;max-width:830px;padding:8px 23px;margin:auto;color:#d5e1f1;background:#111721}a,h2{color:#60e4ff}a{text-decoration:none}a:hover{text-decoration:underline}h2{margin:2em 0 .6em;border-top:1px solid #354355;padding-top:1em}strong,h1{color:white}table{border-collapse:collapse}th,td{padding:8px 12px;border:1px solid #344258;text-align:left}th{background:#1d2938}li{margin:.48em 0}nav ul{list-style:none;padding-left:8px}nav{padding:6px 15px;background:#192232;border-radius:8px}.top{position:fixed;bottom:12px;right:12px;background:#263c52;border-radius:8px;padding:5px 12px}img{max-width:88px;filter:brightness(0) invert(.92);float:right}@media print{body,h1,h2,strong,a{color:black;background:white}.top,img{display:none}h2{break-after:avoid}}</style>
+<body id="start"><img src="assets/lenlu.svg" alt="Lenlu Groups"><a href="#start" class="top">↑ Index</a>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#stageworks-12-operator-manual"
+id="toc-stageworks-12-operator-manual">Stageworks 1.2 operator
+manual</a>
+<ul>
+<li><a href="#1-prepare-the-computer" id="toc-1-prepare-the-computer">1.
+Prepare the computer</a></li>
+<li><a href="#2-a-first-mix-in-five-minutes"
+id="toc-2-a-first-mix-in-five-minutes">2. A first mix in five
+minutes</a></li>
+<li><a href="#3-understand-what-changes-the-live-picture"
+id="toc-3-understand-what-changes-the-live-picture">3. Understand what
+changes the live picture</a></li>
+<li><a href="#4-workspace-and-monitors"
+id="toc-4-workspace-and-monitors">4. Workspace and monitors</a></li>
+<li><a href="#5-gpu-permission-and-smooth-playback"
+id="toc-5-gpu-permission-and-smooth-playback">5. GPU permission and
+smooth playback</a></li>
+<li><a href="#6-media-clip-editing-and-two-sided-trim"
+id="toc-6-media-clip-editing-and-two-sided-trim">6. Media, clip editing
+and two-sided trim</a></li>
+<li><a href="#7-editing-a-set" id="toc-7-editing-a-set">7. Editing a
+set</a></li>
+<li><a href="#8-timing-routing-and-effects"
+id="toc-8-timing-routing-and-effects">8. Timing, routing and
+effects</a></li>
+<li><a href="#9-displays-slices-and-recording"
+id="toc-9-displays-slices-and-recording">9. Displays, slices and
+recording</a></li>
+<li><a href="#10-password-protected-phone-remote"
+id="toc-10-password-protected-phone-remote">10. Password-protected phone
+remote</a></li>
+<li><a href="#11-external-controllers"
+id="toc-11-external-controllers">11. External controllers</a></li>
+<li><a href="#12-troubleshooting-and-shutdown"
+id="toc-12-troubleshooting-and-shutdown">12. Troubleshooting and
+shutdown</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="stageworks-12-operator-manual">Stageworks 1.2 operator
+manual</h1>
+<p><strong>Developed by Arunesh · A digital product by Lenlu
+Groups</strong></p>
+<p>Stageworks mixes a local show on a desktop computer. The desk, the
+audience output and the optional phone controls have separate jobs.
+<strong>Program</strong> is the picture sent to the audience.
+<strong>Preview</strong> is the selected source. <strong>Remote</strong>
+sends commands to the desktop. No account, browser extension or cloud
+connection is required.</p>
+<h2 id="1-prepare-the-computer">1. Prepare the computer</h2>
+<ol type="1">
+<li>Choose the package for the show machine. Windows x64 has a per-user
+installer and a portable ZIP. Extract the entire portable folder before
+launching Stageworks.exe. A Mac with an M-series chip uses arm64. An
+Intel Mac uses x64. Drag the app from the matching DMG to Applications.
+On Linux x64 extract the tar.gz and run Stageworks in a graphical
+session.</li>
+<li>Compare the download with SHA256SUMS.txt. On Windows use
+Get-FileHash followed by the downloaded file path in PowerShell. On
+macOS use shasum -a 256 and on Linux use sha256sum. Stop if the hash
+differs. The Windows preview is unsigned and the Mac build is ad-hoc
+signed without notarization. Follow your organization's application
+approval policy.</li>
+<li>Connect power. Attach projectors before launching and choose
+<strong>Extend</strong> in the operating system. A mirrored display will
+show the controls. Set the desk monitor as primary. Choose the audio
+output before starting the app.</li>
+<li>Keep media on a local drive with space for captures. Copy cloud
+placeholders to disk. Do a rehearsal with the same display count,
+graphics mode, effects and recording settings you intend to use.</li>
+<li>Open Stageworks. The First light demo runs immediately. Leave the
+audience output closed while preparing. If the header is crowded,
+maximize the window. The reference layout is 1920 × 1080. The mixer also
+adapts to smaller windows.</li>
+</ol>
+<h2 id="2-a-first-mix-in-five-minutes">2. A first mix in five
+minutes</h2>
+<ol type="1">
+<li>Move the A/B fader to the middle, raise Master and make sure the
+bottom strip does not show BLACKOUT. Starting from the demo, press
+<strong>1</strong> to launch the first column. Watch Program.</li>
+<li>Hold <strong>Shift</strong> and click a different thumbnail. Preview
+changes while the active clip stays on air. Click the picture without
+Shift to launch it. The clip title can also be clicked for
+inspection.</li>
+<li>Click a spare slot, open <strong>Sources</strong>, search for
+Starfield, then double-click its card. This assigns <strong>and
+launches</strong> the source. To keep it off air during preparation,
+mute that layer's picture and audio first.</li>
+<li>Select Screen blending for a foreground particle layer. Lower its
+opacity until the background is visible. Try M to hide the picture, then
+restore it. Use the speaker separately to mute sound.</li>
+<li>Tap the rhythm several times. Select one beat in the quantization
+control, press Resync on a downbeat and launch a column just before the
+next beat. Change to immediate timing for unsynchronized cues.</li>
+<li>In <strong>Composition</strong>, choose <strong>Save show</strong>.
+Use a distinct rehearsal filename. Before moving computers use
+<strong>Collect show and media</strong>. Keep the collected show and its
+media folder together.</li>
+</ol>
+<h2 id="3-understand-what-changes-the-live-picture">3. Understand what
+changes the live picture</h2>
+<p>The top band contains the application menus. The next band reports
+the active backend, measured frame rate and system information. The
+upper matrix holds ten columns per deck. The left edge of each row
+controls its layer. The transport separates the matrix from the lower
+panels.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Gesture</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Shift-click a cell</td>
+<td>Inspect without launching</td>
+</tr>
+<tr class="even">
+<td>Right-click a cell</td>
+<td>Select it and show editing commands without launching</td>
+</tr>
+<tr class="odd">
+<td>Click a populated picture</td>
+<td>Trigger the selected source on its layer</td>
+</tr>
+<tr class="even">
+<td>Click an empty slot</td>
+<td>Select an assignment destination</td>
+</tr>
+<tr class="odd">
+<td>Click a column header</td>
+<td>Cue each populated, participating layer in that column</td>
+</tr>
+<tr class="even">
+<td>Change deck</td>
+<td>Browse another bank while active sources keep playing</td>
+</tr>
+<tr class="odd">
+<td>Click the layer ×</td>
+<td>Eject that layer from the mix and keep its slot assignment</td>
+</tr>
+<tr class="even">
+<td>Clear slot</td>
+<td>Remove the assignment. An active slot stops. The media file remains
+on disk</td>
+</tr>
+<tr class="odd">
+<td>Stop</td>
+<td>Eject active sources. Play can relaunch the selected column</td>
+</tr>
+<tr class="even">
+<td>Pause</td>
+<td>Freeze active transports, then use Play to resume</td>
+</tr>
+<tr class="odd">
+<td>B</td>
+<td>Black out Program and mute the master mix while playback
+advances</td>
+</tr>
+</tbody>
+</table>
+<p>A layer's active clip can belong to another deck. An empty cell in a
+launched column leaves that layer playing. Eject the layer explicitly
+when a scene requires silence or transparency. Selecting a source is
+safe for inspection, but editing settings on a currently playing clip
+changes its output.</p>
+<h2 id="4-workspace-and-monitors">4. Workspace and monitors</h2>
+<p>Choose <strong>Workspace</strong> in the menu strip or <strong>View →
+Workspace &amp; preview</strong>. The changes take effect as you work.
+Done closes the panel.</p>
+<ul>
+<li>Drag the horizontal seam immediately above transport to trade space
+between the matrix and lower panels. Drag a lower panel's right seam to
+resize the adjacent pair. Double-click a seam to restore the original
+sizes.</li>
+<li>Turn off a panel to redistribute space. Keep at least one panel
+visible. Use <strong>Move left</strong> repeatedly to change order. To
+move a panel right, move the neighbor on its right to the left.</li>
+<li>Choose <strong>Both</strong>, <strong>Program</strong> or
+<strong>Preview</strong>. Double-click a monitor picture to enlarge it.
+Escape leaves that fullscreen view. The Program grid is a desk overlay
+for checking alignment.</li>
+<li>Monitor widths of 160, 320, 640 and 960 pixels control the internal
+preview canvas. Set 12 or 24 FPS for lighter monitoring, or 30 or 60 for
+closer movement inspection. These controls leave the projector
+dimensions unchanged.</li>
+<li><strong>Fit</strong> preserves the entire image with borders as
+needed. <strong>Fill</strong> crops to cover the monitor.
+<strong>Stretch</strong> fills the rectangle by changing the aspect
+ratio. These choices affect media preview. Use the layer's fit control
+to change the live image.</li>
+<li>Type a name and choose <strong>Save layout</strong>. The same name
+updates that saved layout. Pick a stored name and choose <strong>Load
+layout</strong> or <strong>Delete layout</strong>. <strong>Reset to
+default</strong> restores the current workspace and leaves saved presets
+available. The desk remembers its last layout on this computer
+separately from the show.</li>
+</ul>
+<p>Example layouts: for a single operator, use Both with all four
+panels. For a dedicated output check, choose Program, hide the
+inspectors, and widen the monitors. For preparation, choose Preview,
+keep the library visible, and increase preview width to 640.</p>
+<h2 id="5-gpu-permission-and-smooth-playback">5. GPU permission and
+smooth playback</h2>
+<p>Open <strong>GPU</strong>. Stageworks asks the local runtime for
+adapter information. Where it can, it lists the active and available
+devices. A driver may expose hardware IDs instead of names. If the
+runtime blocks adapter inspection, the panel reports that information is
+unavailable.</p>
+<ol type="1">
+<li>Start in Canvas 2D and note FPS for a repeatable scene. Canvas and
+media playback can still use normal operating system acceleration.</li>
+<li>To allow WebGPU compositing, select System default, High performance
+or Power saving and press <strong>Allow &amp; apply</strong>. This
+records the preference for future launches. High performance usually
+favors a discrete adapter. Power saving typically favors integrated
+graphics. The driver and OS determine the actual device. A named
+physical GPU cannot be forced from WebGPU.</li>
+<li>Check the engine report while playing. An unavailable adapter or
+unsupported effect can cause a Canvas 2D fallback even with permission.
+For a specific Windows adapter, configure the executable in Windows
+Graphics settings, restart the app and check the GPU page again.</li>
+<li>Enable the optional additional WebCodecs decoder only for a
+comparison test. Relaunch the timed clip after changing it. Standard
+media playback remains responsible for audio. An extra decoder can
+increase memory use and reduce smoothness. Disable it if it does not
+improve your workload.</li>
+<li>To withdraw WebGPU permission, select Canvas 2D and apply. To avoid
+extra decoding, also uncheck the decoder and relaunch the video.</li>
+</ol>
+<p>If the rate drops, stop recording first. Try 320-pixel monitors at 12
+FPS, remove heavy blur and shader passes, reduce the number of
+simultaneous movies, then test 1280 × 720 at 30 FPS. Close output
+windows before changing their format. Keep CPU and memory headroom. A
+dash in GPU telemetry means no reading is available. Some load and
+memory readings require NVIDIA's system utility.</p>
+<p>Switching windows or minimizing the controller should leave an open
+output playing. The app disables background throttling, requests
+protection against app suspension and schedules fallback frames when
+animation callbacks stall. It cannot override forced sleep, logout, a
+lost graphics device, a disconnected cable, driver failure or process
+termination. Disable scheduled sleep and disruptive updates for a show
+according to local policy. Test the real display with the desk covered
+for at least a minute.</p>
+<h2 id="6-media-clip-editing-and-two-sided-trim">6. Media, clip editing
+and two-sided trim</h2>
+<p>Open <strong>Files</strong> to import local media into the library.
+Filter by type or search by filename. Drag to a cell or double-click a
+card to replace and launch the selected slot. <strong>Clip → Import into
+slot</strong> starts at the selected cell and fills available cells in
+the row for a batch. Check the destination before importing. A still or
+generator has no finite media trim.</p>
+<p><strong>To loop seconds 2.5 through 7.25 of a movie</strong></p>
+<ol type="1">
+<li>Shift-click the movie. Right-click it and choose <strong>Preview and
+trim</strong>, or use the Clip menu. The separate dialog is silent. Wait
+for duration and the two sliders.</li>
+<li>Drag <strong>Trim start</strong> to the first wanted frame. Use
+<strong>In at playhead</strong> to place that edge at the current player
+position. Enter 2.5 in In for a precise time in seconds.</li>
+<li>Drag <strong>Trim end</strong> to the last wanted point. Use
+<strong>Out at playhead</strong> or enter 7.25 in Out. The colored bar
+marks the selected span. The end control previews just before the
+boundary.</li>
+<li>Choose <strong>Apply range</strong>. The range is 4.75 seconds. In
+must be at least zero and strictly less than Out. Out cannot exceed the
+file duration. A blank Out means the end of the file.</li>
+<li>Select looping in the clip inspector and launch the slot. Check both
+boundaries. With Once, playback stops at the out point. Save the show to
+retain the edit. Another assignment of the same file can have a
+different range.</li>
+<li>To undo a trim inside the dialog, choose <strong>Full
+length</strong> and apply. To discard edits, close the dialog without
+applying. The source file is unchanged.</li>
+</ol>
+<p>Cue buttons are separate from trim points. Move the preview scrubber,
+click an empty cue to store the position and click a stored cue to
+recall it. Shift-click replaces a cue. Keep cue positions within the
+selected range. Long intervals between encoded keyframes can make
+reverse playback and seeks visibly uneven.</p>
+<p>Use Forward for audio. Reverse, Ping pong and Random perform silent
+video seeks. Fit to beats in Performance tools changes the speed so the
+selected length follows the beat count. Zero returns to normal speed.
+For cameras, choose <strong>Clip → Live input</strong>, select the input
+and start it. Stop all cameras releases the devices. Reopen camera cues
+manually after loading a show.</p>
+<h2 id="7-editing-a-set">7. Editing a set</h2>
+<p>Right-click a track for layer commands, a column for scene commands,
+the deck selector for bank commands, or a library card for selection and
+launch. Right-click transport to access playback commands, a range
+slider for minimum, midpoint and maximum, or a monitor for output and
+preview commands. Text fields use native editing actions. Commands can
+be disabled when their target is unavailable.</p>
+<ul>
+<li><strong>Clip:</strong> Copy and Paste copy the assignment, including
+settings. Paste into a spare cell to stage a variant. Pasting over the
+active slot stops that slot. Cut also clears the original. The clipboard
+lives inside this app.</li>
+<li><strong>Layer:</strong> Duplicate copies all assignments and starts
+the copy ejected. Check the new layer's routing and MIDI assignments
+before use. Move up brings the layer toward the foreground. Up to eight
+layers are supported.</li>
+<li><strong>Column:</strong> Duplicate searches to the right for an
+empty column and wraps around the deck. Clear removes that column's
+assignments after confirmation. To add more than ten scenes, use another
+deck.</li>
+<li><strong>Deck:</strong> Add, rename, duplicate or remove a bank.
+Duplicate copies assignments into a new bank and leaves the original
+clips playing. There are up to sixteen banks. Save a copy of the show
+before removing a deck.</li>
+<li><strong>Labels:</strong> Choose Label &amp; color from the relevant
+menu. A clip display label does not rename the source file. Layer names
+appear in the left controls. Column names appear above the cells. Group
+names are visible in Launch rules.</li>
+<li><strong>Effects:</strong> Copy a clip, layer, group or composition
+effect and paste the shader look and amount at another supported level.
+The ordered master chain has its own editor and history.</li>
+<li><strong>History:</strong> Composition Undo and Redo restore
+snapshots of show edits. Rapid edits are grouped, up to 60 snapshots.
+Restoring a snapshot relaunches active clips and can reset playheads and
+camera activity. Use during preparation. These commands are disabled
+during recording. Saved files, external hardware, remote sessions and
+workspace presets have independent lifetimes.</li>
+</ul>
+<h2 id="8-timing-routing-and-effects">8. Timing, routing and
+effects</h2>
+<p>The internal tempo accepts 20–500 BPM. Tap uses recent intervals.
+Resync places beat one now. Quantize controls the next launch boundary
+from a quarter beat up to four four-beat bars. One quarter of a beat
+corresponds to a sixteenth note in 4/4. At 120 BPM one beat lasts half a
+second and one bar lasts two seconds.</p>
+<p><strong>Launch rules</strong> let a cue override its surroundings.
+Start with transport timing and normal column participation. The app
+applies the group, then layer, then column, then clip overrides. Inherit
+skips that level. A clip set to Immediate can launch instantly while the
+rest of its column waits. Ignore column leaves an ambient layer running
+while other layers change. Direct clip triggers still work. Restart on
+rise retriggers an active clip when its layer opacity is raised from
+zero in the desk. Fader settings inherit through group, layer and
+clip.</p>
+<p>Set group membership in <strong>Stageworks → Performance tools and
+notes</strong>. Group zero is independent. Groups 1–4 share opacity and
+shader choices. Eject group stops its members. A/B routing is separate.
+Assign a background to A and an alternate to B. Slide toward A for the
+first, toward B for the second. Leave titles on Thru. The fader changes
+both assigned picture and audio. M hides picture, S isolates soloed
+layers, B on a row bypasses it, and the speaker controls audio. The
+keyboard B acts on the whole show.</p>
+<p>The composition inspector sets master, speed, volume and pan. The
+layer inspector handles positioning, rotation, zoom, fit, blend and
+image adjustments. The clip inspector adds per-source transforms and
+transport. Try Screen for bright particles, Add for light trails and
+Multiply for dark texture. Start effects at low amounts. Performance
+tools also offer waveform modulation and Bass, Mid and High analysis.
+Start with the program audio, then choose a microphone only if needed.
+The analysis input does not feed the master recording.</p>
+<p>Use <strong>Composition → Effect chain</strong> for up to eight
+ordered shader passes. Order matters. Compare the same two effects in
+both orders before saving a preset. Shader looks require WebGL 2. High
+blur and multiple passes cost frame time. Check the result on Program
+and the real screen.</p>
+<h2 id="9-displays-slices-and-recording">9. Displays, slices and
+recording</h2>
+<p>Select <strong>Output → Display and corner pin</strong>. Choose 640 ×
+360, 1280 × 720 or 1920 × 1080 at 30 or 60 FPS. Select the extended
+screen. Open output and confirm the audience sees the mix. Escape in
+that window closes it. Ctrl+Shift+D closes display outputs. Closing the
+desk ends the application.</p>
+<p>Use a grid or test pattern before aligning. Move one corner at a time
+using percentages. Keep the corners in perimeter order and avoid
+crossing edges. Reset corners if the picture disappears. <strong>Screens
+and slices</strong> lets you open other displays, crop a region of the
+input and place it on part of an output. Start with a full-frame slice.
+For a two-way split, use the left 50 percent of the input for the first
+display and the right 50 percent for the second. Leave both output
+rectangles full size. Adjust masks, rotation and overlap only after
+confirming the crops.</p>
+<p>Use the <strong>Record</strong> browser tab to save a PNG or start
+WebM capture. Stop recording and choose a file. Wait for confirmation
+before quitting. Capture includes Program and its mixed audio. Projector
+corner pin and the preview listening channel stay outside the recording.
+A capture approaches its save dialog at about 230 MiB. Reopen a short
+test recording in an empty slot before committing to a take. Preview
+audio uses the default listening output. Keep it at zero when that
+device also feeds the venue.</p>
+<h2 id="10-password-protected-phone-remote">10. Password-protected phone
+remote</h2>
+<ol type="1">
+<li>Connect the show computer and phone to the same trusted private
+network. Avoid guest Wi-Fi that isolates clients. No internet connection
+is needed. Leave the service stopped when unused.</li>
+<li>On the desktop click <strong>Remote</strong>. For a test on the same
+PC select 127.0.0.1. For a phone choose the computer's wired or Wi-Fi
+LAN address. The loopback address on a phone refers to the phone
+itself.</li>
+<li>Keep port 8765 unless another service uses it. Choose an available
+port from 1024 to 65535. Enter a unique 10–128 character password on the
+desktop. Choose <strong>Start remote</strong>. On a later start a blank
+password keeps the existing one.</li>
+<li>If the OS requests network access, restrict it to the intended
+private network. Do not expose the service through router port
+forwarding. The displayed address begins with HTTPS. Scan the QR code
+with your phone or enter the exact address including the port. The QR
+contains the address only.</li>
+<li>The desktop generates a local self-signed certificate. A browser may
+warn that the issuer is unknown. Compare the certificate's SHA-256
+fingerprint against the entire value shown by Stageworks. If it differs,
+or you cannot verify the certificate, stop and use a client that exposes
+certificate details. Do not install a general trust certificate or
+disable browser security.</li>
+<li>Enter the password on the verified remote page. Choose
+<strong>Connect</strong>. Check that the displayed deck and BPM match
+the desk. On a rehearsal scene try Blackout, then Restore. Confirm the
+local keyboard B can still restore the mix.</li>
+<li>Launch columns 1–10, use Play, Pause, Next, Stop or Resync, and
+adjust Master, A/B and Volume. Slider changes are sent when released.
+The displayed state refreshes periodically. The phone cannot open files,
+run terminal commands or operate other applications.</li>
+<li>Return in the same browser profile at the same host. A secure
+HttpOnly cookie remembers authentication for up to 30 days. Private
+tabs, blocked cookies, clearing browser data, a different host or a
+changed password may require signing in again. The server must be
+started again after restarting Stageworks.</li>
+<li><strong>Sign out</strong> clears this browser's cookie. <strong>Stop
+remote</strong> closes the listener and keeps trusted sessions for
+later. <strong>Stop &amp; revoke sessions</strong> invalidates all
+cookies and stops the service. If a device is lost, revoke sessions and
+enter a new password when restarting. Repeated failed logins trigger a
+temporary limit. Wait one minute before trying again.</li>
+</ol>
+<p>Troubleshooting: if no page opens, check the selected interface,
+current DHCP address, private firewall rule and client isolation. A VPN
+may route the private subnet elsewhere. If the page opens but shows
+disconnected, check Remote on the desktop and refresh the displayed URL.
+A changed host can create a new certificate. Verify the fingerprint
+again. Closing the dialog with Done leaves a running service online.</p>
+<h2 id="11-external-controllers">11. External controllers</h2>
+<ul>
+<li><strong>Keyboard:</strong> 1 through 9 and 0 cue columns 1 through
+10. Change the ten keys in Performance tools. B toggles blackout. Use
+Ctrl on Windows/Linux and Command on Mac for N new, O open, S save,
+Shift+S collect, K add deck, L add layer, comma workspace, C/X/V
+copy/cut/paste slot, Z undo, Shift+Z redo. Text entry and open dialogs
+take priority.</li>
+<li><strong>MIDI:</strong> Enable input in Output settings. Notes 36–45
+launch the ten columns. CC 7 controls master. Click a layer parameter
+diamond, move a controller and check the assigned CC. Click an assigned
+diamond to clear it. Follow MIDI beat clock expects 24 pulses per
+quarter note.</li>
+<li><strong>OSC:</strong> Enable the localhost UDP listener in Output
+settings. Port 7000 is the default. Send a single integer or float
+message to /stage/column with 1–10, /stage/master with 0–1, or
+/stage/blackout with 0 or 1.</li>
+<li><strong>Art-Net:</strong> Open Output → Art-Net lighting. For input
+select an interface and zero-based universe. Channels 1 and 2 set Master
+and A/B. Channel 3 blacks out at 128 or higher. Channel 4 accepts column
+numbers 1–10. Channels 5–12 set layer opacities from bottom to top. For
+output use a dedicated unicast destination. Verify the pixel order and
+starting universe with a short strip. RGB spans 170 pixels per universe
+and RGBW spans 128. Confirm the blackout reaches fixtures before
+stopping.</li>
+<li><strong>LTC:</strong> Use an isolated timecode signal on the
+selected analysis input. Assign a forward non-drop HH:MM:SS:FF code in
+Performance tools and rehearse the exact transition. A matching frame
+cues the first match on each layer of the selected deck.</li>
+<li><strong>Local API:</strong> The optional loopback API in Performance
+tools uses its own bearer token. It is separate from the phone service.
+Keep the token private. Consult the repository README for request
+examples.</li>
+</ul>
+<h2 id="12-troubleshooting-and-shutdown">12. Troubleshooting and
+shutdown</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Symptom</th>
+<th>Check in this order</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Program black</td>
+<td>Blackout, Master, solo, bypass, opacity, A/B side, active clip,
+display crop</td>
+</tr>
+<tr class="even">
+<td>One clip missing</td>
+<td>File location, codec, preview, layer fit, trim range, clip
+speed</td>
+</tr>
+<tr class="odd">
+<td>No sound</td>
+<td>Forward mode, speaker mute, volume, master, A/B, OS output and
+whether the source has audio</td>
+</tr>
+<tr class="even">
+<td>Program changes late</td>
+<td>Quantization, Launch rules, pending beat, transition duration,
+device speed</td>
+</tr>
+<tr class="odd">
+<td>Unexpected relaunch</td>
+<td>Fader start, MIDI, timecode, OSC, remote operators</td>
+</tr>
+<tr class="even">
+<td>Missing panel</td>
+<td>Workspace visibility, saved layout, reset to default</td>
+</tr>
+<tr class="odd">
+<td>Stuttering</td>
+<td>Lower monitor FPS, compare GPU modes, disable extra decoding,
+simplify effects, reduce program resolution</td>
+</tr>
+<tr class="even">
+<td>Projector frozen</td>
+<td>Check Program first, then the OS display arrangement, cable, open
+output windows and sleep state</td>
+</tr>
+</tbody>
+</table>
+<p>For a fault during a performance, keep a known-good generator in a
+spare column and a backup feed available. Before shutdown, black out the
+show, finish and verify recording, stop the remote, release cameras and
+audio inputs, save or collect the show and close the outputs. Quit
+Stageworks last. For a support report include the app version, OS,
+adapter, active renderer, output size, measured FPS and the smallest
+reproducible sequence. Omit passwords, session cookies and private
+media.</p>
+</body></html>
