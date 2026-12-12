@@ -640,6 +640,7 @@ function cornerFields() {
     }
 }
 function mapOutput() {
+  refreshScreens();
   if (!out || out.closed) return;
   const vid = out.document.querySelector("video");
   if (!vid) return;
@@ -677,6 +678,7 @@ function mapOutput() {
     1,
   ];
   vid.style.transform = "matrix3d(" + mat.join(",") + ")";
+  refreshScreens();
 }
 function resetOutput() {
   if (stream) for (const track of stream.getTracks()) track.stop();
@@ -690,6 +692,7 @@ act("output", async () => {
     out.close();
     return;
   }
+  primaryDisplay = (await stage.displays()).selected;
   out = window.open("output.html", "stageworks-program");
   if (!out) throw Error("Output window could not open.");
   const win = out;
@@ -728,9 +731,18 @@ act("settings", async () => {
 });
 act("closeConfig", () => $("config").close());
 $("display").onchange = () =>
-  stage.target(Number($("display").value)).catch((e) => say(e.message, true));
+  stage
+    .target(Number($("display").value))
+    .then(() => {
+      primaryDisplay = Number($("display").value);
+      mapOutput();
+    })
+    .catch(async (e) => {
+      $("display").value = (await stage.displays()).selected;
+      say(e.message, true);
+    });
 $("frameRate").onchange = () => {
-  if (rec || out) {
+  if (rec || out || screens.size) {
     $("frameRate").value = show.frameRate;
     say("Close output and finish recording before changing frame rate.", true);
     return;

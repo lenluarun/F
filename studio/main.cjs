@@ -102,6 +102,7 @@ function displays() {
     height: d.size.height,
   }));
 }
+const projectors = new Map();
 function bounds() {
   return (
     screen.getAllDisplays().find((d) => d.id === screenId) ||
@@ -273,12 +274,21 @@ app.whenReady().then(() => {
     },
   });
   safeWindow(desk, deskURL);
-  desk.webContents.setWindowOpenHandler(({ url }) =>
-    url === stageURL && !output
+  desk.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    const additional = frameName.startsWith("projector-");
+    const target =
+      additional &&
+      screen.getAllDisplays().find((d) => d.id === Number(frameName.slice(10)));
+    return url === stageURL &&
+      (additional
+        ? target &&
+          !projectors.has(target.id) &&
+          target.id !== (screenId ?? screen.getPrimaryDisplay().id)
+        : !output)
       ? {
           action: "allow",
           overrideBrowserWindowOptions: {
-            ...bounds(),
+            ...(target ? target.bounds : bounds()),
             fullscreen: true,
             frame: false,
             autoHideMenuBar: true,
@@ -291,13 +301,28 @@ app.whenReady().then(() => {
             },
           },
         }
-      : { action: "deny" },
-  );
-  desk.webContents.on("did-create-window", (w) => {
-    output = w;
+      : { action: "deny" };
+  });
+  screen.on("display-removed", (_e, d) => {
+    projectors.get(d.id)?.close();
+    if (screenId === d.id) {
+      output?.close();
+      screenId = undefined;
+    }
+  });
+  desk.webContents.on("did-create-window", (w, { frameName }) => {
+    const extra = frameName.startsWith("projector-"),
+      id = Number(frameName.slice(10));
+    if (extra) projectors.set(id, w);
+    else output = w;
     safeWindow(w, stageURL);
     w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     w.on("closed", () => {
+      if (extra) {
+        projectors.delete(id);
+        desk?.webContents.send("projector-closed", id);
+        return;
+      }
       output = null;
       desk?.webContents.send("output-closed");
     });
@@ -306,8 +331,12 @@ app.whenReady().then(() => {
         key.type === "keyDown" &&
         (key.key === "Escape" ||
           (key.control && key.shift && key.code === "KeyD"))
-      )
-        w.close();
+      ) {
+        if (key.code === "KeyD") {
+          for (const other of projectors.values()) other.close();
+          output?.close();
+        } else w.close();
+      }
     });
   });
   trusted("pick", async () => {
@@ -351,6 +380,7 @@ app.whenReady().then(() => {
           file: path.relative(parent, copied.get(c.file) || c.file),
           params: c.params,
           cues: c.cues,
+          ltc: c.ltc,
           inPoint: c.inPoint,
           outPoint: c.outPoint,
         };
@@ -378,6 +408,7 @@ app.whenReady().then(() => {
           ...register(path.resolve(path.dirname(file), c.file)),
           params: c.params,
           cues: c.cues,
+          ltc: c.ltc,
           inPoint: c.inPoint,
           outPoint: c.outPoint,
         };
@@ -402,6 +433,8 @@ app.whenReady().then(() => {
     selected: screenId ?? screen.getPrimaryDisplay().id,
   }));
   trusted("target", (id) => {
+    if (projectors.has(id))
+      throw Error("Close the additional output on this screen first.");
     screenId = id;
     if (output) {
       output.setFullScreen(false);
@@ -465,6 +498,7 @@ app.whenReady().then(() => {
       return;
     }
     quitting = true;
+    for (const w of projectors.values()) w.close();
     output?.close();
   });
   desk.on("closed", () => {

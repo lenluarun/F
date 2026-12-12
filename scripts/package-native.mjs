@@ -1,5 +1,5 @@
 import { packager } from "@electron/packager";
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, cpSync } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -29,6 +29,7 @@ const [dir] = await packager({
 mkdirSync("dist", { recursive: true });
 if (platform === "darwin") {
   const bundle = join(dir, "Stageworks.app");
+  cpSync("docs", join(bundle, "Contents/Resources/docs"), { recursive: true });
   copyFileSync("README.md", join(bundle, "Contents/Resources/README.md"));
   execFileSync("codesign", ["--force", "--deep", "--sign", "-", bundle], {
     stdio: "inherit",
@@ -51,6 +52,7 @@ if (platform === "darwin") {
     "dist/Lenlu-Stageworks-" + version + "-macOS-" + arch + ".zip",
   ]);
 } else {
+  cpSync("docs", join(dir, "docs"), { recursive: true });
   copyFileSync("README.md", join(dir, "README.md"));
   execFileSync("tar", [
     "-czf",

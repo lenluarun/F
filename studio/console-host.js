@@ -102,7 +102,7 @@ window.studio = {
       dirty,
       black,
       rec: !!rec,
-      output: !!out && !out.closed,
+      output: screens.size > 0 || (!!out && !out.closed),
       cueVolume,
       learn: learnTarget?.key,
       thumbs,

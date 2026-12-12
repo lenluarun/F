@@ -222,6 +222,30 @@ const assert = require("node:assert/strict"),
         v.style.transform.includes("matrix3d")
       );
     });
+    await desk.evaluate(async () => {
+      await editScreens();
+    });
+    await desk
+      .locator("#mappingEditor")
+      .getByText("+ Slice", { exact: true })
+      .click();
+    await desk
+      .locator("#mappingEditor")
+      .getByText("Left half", { exact: true })
+      .click();
+    await wait(
+      () =>
+        out.document.querySelector("#slices video")?.readyState >= 2 &&
+        out.document.querySelector("#slices div").style.width === "50%",
+    );
+    await desk
+      .locator("#mappingEditor")
+      .getByText("Remove", { exact: true })
+      .click();
+    await desk
+      .locator("#mappingEditor")
+      .getByText("Done", { exact: true })
+      .click();
     await desk.evaluate(() => out.close());
     await wait(() => out === null);
     console.log("OSC, fullscreen output pixels and corner pin verified");
@@ -271,7 +295,10 @@ const assert = require("node:assert/strict"),
       const packet = await received;
       assert.equal(packet.readUInt16LE(8), 0x5000);
       assert.equal(packet.readUInt16BE(16), 12);
-      assert.ok(packet[18] > 130 && packet[19] < 30 && packet[20] < 30);
+      assert.ok(
+        packet[18] > 130 && packet[19] < 30 && packet[20] < 30,
+        "Unexpected RGB fixture data " + packet.subarray(18).toString("hex"),
+      );
       await desk.selectOption("#artMode", "off");
       await click("applyArt");
       await wait(

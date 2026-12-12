@@ -1,0 +1,22 @@
+{
+  "format": "stageworks.catalog",
+  "version": 1,
+  "items": [
+    {
+      "id": "lenlu.blue-hour",
+      "title": "Blue Hour",
+      "publisher": "Lenlu Groups",
+      "type": "effects",
+      "minimumStudio": "1.1.0",
+      "payload": {
+        "format": "stageworks.effects",
+        "version": 1,
+        "nodes": [
+          {"look": "Mirror Quad", "amount": 1},
+          {"look": "Prism shift", "amount": 0.4},
+          {"look": "Vignette", "amount": 0.7}
+        ]
+      }
+    }
+  ]
+}

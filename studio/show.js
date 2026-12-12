@@ -127,10 +127,17 @@ function validMap(points) {
     return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) > 10;
   });
 }
+function validTimecode(value) {
+  return (
+    typeof value === "string" &&
+    /^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d:[0-2]\d$/.test(value)
+  );
+}
 function sanitizeClip(c) {
   const n = normalizeClip(c);
   if (!n) return null;
   const p = c.params || {};
+  n.ltc = validTimecode(c.ltc) ? c.ltc : "";
   n.params = readLook(p);
   if (["Forward", "Reverse", "Ping pong", "Random"].includes(p.direction))
     n.params.direction = p.direction;
@@ -189,6 +196,10 @@ function normalize(input) {
   out.bank = Number.isInteger(input.bank)
     ? bounded(input.bank, 0, out.banks.length - 1, 0)
     : 0;
+  out.chain = Array.isArray(input.chain)
+    ? input.chain.slice(0, 8).map(readLook)
+    : [];
+  out.screens = mappedScreens(input.screens);
   out.keys = validKeys(input.keys) ? input.keys : "1234567890";
   const m = input.map || {};
   out.map = {

@@ -9,6 +9,7 @@ const menus: Record<string, Record<string, () => void>> = {
     "Classic desk": host.classic,
   },
   Composition: {
+    "Effect chain…": () => host.command("effectChain"),
     "New show": () => host.command("newShow"),
     "Save show": () => host.command("save"),
     "Collect show and media…": () => host.command("collect"),
@@ -43,6 +44,7 @@ const menus: Record<string, Record<string, () => void>> = {
     "Clear slot": () => host.command("clearClip"),
   },
   Output: {
+    "Screens and slices…": () => host.command("editScreens"),
     "Toggle fullscreen output": () => host.command("output"),
     "Display and corner pin…": () => host.command("settings"),
     "Art-Net lighting…": () => host.command("lighting"),

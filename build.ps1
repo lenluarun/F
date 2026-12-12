@@ -28,6 +28,7 @@ Rename-Item (Join-Path $stage 'electron.exe') 'Stageworks.exe'
 & $edit $exe --set-icon "$PSScriptRoot/studio/assets/Stageworks.ico" --set-version-string ProductName 'Lenlu Stageworks' --set-version-string FileDescription 'Lenlu Stageworks' --set-version-string CompanyName 'Lenlu Groups' --set-version-string OriginalFilename 'Stageworks.exe' --set-file-version 1.1.0 --set-product-version 1.1.0
 if ($LASTEXITCODE) { throw 'Could not brand the Windows executable' }
 Copy-Item -Recurse studio (Join-Path $stage 'resources/app')
+Copy-Item -Recurse docs (Join-Path $stage 'docs')
 Copy-Item README.md (Join-Path $stage 'README.md')
 $portable = Join-Path $dist 'Lenlu-Stageworks-1.1.0-Windows-x64.zip'
 if (Test-Path $portable) { Remove-Item $portable }

@@ -1,10 +1,10 @@
 # Lenlu Stageworks
 
-Stageworks is a standalone desktop visual performance mixer from Lenlu Groups. Launch local clips to music, mix up to eight layers and send the composition fullscreen to a projector. The first launch opens **First light**, a playable show with nine built-in animated sources and a small original sample pack.
+Stageworks is a standalone desktop visual performance mixer from Lenlu Groups. Launch local clips to music, mix up to eight layers and send the composition fullscreen to a projector. The first launch opens **First light**, a playable show with 73 animated source choices and a small original sample pack.
 
 ## Install on Windows
 
-Download **Lenlu-Stageworks-Setup-1.1.0-x64.exe** from the [Stageworks release](https://github.com/lenluarun/F/releases/tag/stageworks-v1.1.0). Run the installer, then open **Lenlu Groups → Stageworks** in Start. The installer includes the application, media runtime, demo sources and this guide. It installs under your Windows account and runs offline. The distribution is unsigned.
+Download **Lenlu-Stageworks-Setup-1.1.0-x64.exe** from the [Stageworks preview release](https://github.com/lenluarun/F/releases/tag/stageworks-v1.1.0). Run the installer, then open **Lenlu Groups → Stageworks** in Start. The installer includes the application, media runtime, demo sources and this guide. It installs under your Windows account and runs offline. The distribution is unsigned.
 
 For portable use, extract the entire Windows x64 ZIP and open **Stageworks.exe** inside the extracted folder. Keep its DLLs and resources alongside the executable. The target platform is 64-bit Windows 10 (build 19041 or later) and Windows 11. On a show computer, try your clips and displays at the intended resolution before going live.
 
@@ -16,7 +16,7 @@ The Source ZIP contains the full source, WGSL shaders, compiled frontend, sample
 
 ## Play your first show
 
-1. Open Stageworks. **First light** starts with four layers, a running neon countdown and ten columns. Click a populated slot to launch it. Shift-click to inspect it in **Preview** while Program continues.
+1. Open Stageworks. **First light** starts with four layers, a running neon countdown and ten columns. Click a thumbnail to launch it. Click its title or Shift-click to inspect it in **Preview** while Program continues.
 2. In **Files**, click **Import**, then drag a file to a slot or double-click to load it into the selected slot. Try **Sources** for animated generators. The library search and media-type filters work locally.
 3. Move a layer opacity slider or try **Screen** blending. **M** mutes its picture, **S** solos it, **B** bypasses it, and the speaker button mutes its audio. **A | B** cycles crossfader routing. Press **1** through **9**, or **0** for column 10, to cue a whole column. Empty slots keep playing their current source.
 4. Use **Tap** and select a quantize interval to launch on the next beat or bar. **Sync** opens MIDI clock settings. **Resync** aligns the downbeat now. In the Clip inspector, click an empty cue button to store the Preview playhead. Click it again to jump, or Shift-click to overwrite it.
@@ -42,7 +42,7 @@ The master audio worklet measures left/right RMS and a four-times oversampled in
 | Clear slot / Remove layer | Remove cue assignments from the show. Source media stays on disk. |
 | Live input | Choose a Windows video device and start a webcam or capture card in the selected slot. Stop all cameras releases the devices. Reopening a show leaves camera cues stopped until you start them. |
 | Preview / trim | Shift-click a slot, then open its silent preview while the live program continues. Set in and out points in seconds to play and loop a section of a video or audio clip. |
-| Layer controls | Adjust opacity, audio gain, playback speed, zoom, pan, rotation, hue, saturation, brightness and contrast. Use Move up and Down to change the drawing order. Add blur or increase Audio zoom to make the layer pulse with the mixed audio. Select one of six blend modes and choose cover, contain or stretch. |
+| Layer controls | Adjust opacity, audio gain, playback speed, zoom, pan, rotation, hue, saturation, brightness and contrast. Use Move up and Down to change the drawing order. Add blur or increase Audio zoom to make the layer pulse with the mixed audio. Select one of eight blend modes and choose cover, contain or stretch. |
 | Loop / Mute / Pause / Position | Control local media playback. Pause also freezes an animated source. The position slider seeks through timed media. |
 | A/B crossfader | Assign each layer to A, B or Thru. Moving the fader changes the picture opacity and audio level of the assigned layers. Thru layers keep their own levels. |
 | Master / Blackout | Control overall picture and audio level. The B key toggles blackout. Playback continues during blackout. |
@@ -67,11 +67,30 @@ To use OSC, choose a free UDP port (default 7000) and click **Enable OSC**. Send
 
 Open **Lighting** and choose one mode. Use **DMX control input** to listen for ArtDmx on UDP 6454. Select the interface on your show network and enter the console's zero-based universe. Channels 1 and 2 control master and A/B. Channel 3 switches blackout on at 128. Channel 4 accepts values 1–10 to cue a column. Channels 5–12 control the eight layer opacities, starting at the bottom.
 
-For **RGB strip output**, enter your fixture's unicast IPv4 address, universe and pixel count (1–170). Stageworks samples the middle row of the program left to right and sends the colors at a 20 Hz target. Set the fixture to three consecutive channels per pixel, starting at channel 1. Press B to send black before turning the sender off if the fixture holds its last look. Hardware needs to support ArtDmx. Input and output use one universe and run one mode at a time.
+For **RGB strip output**, choose a unicast destination, starting universe and pixel count from 1 to 4096. Leave columns at zero for a strip or enter a grid width. The sampler reads the center of each cell. Choose RGB, GRB, BRG or RGBW, set serpentine wiring or reverse the output. Patching starts at channel one and automatically spans universes without splitting pixels. RGB uses 170 pixels per universe, RGBW uses 128. Select 20–40 updates per second and an optional ArtSync packet after each frame. The default 40 ms delay is rounded up to a send tick. Apply after adjusting patch settings. On large arrays use dedicated unicast networking. Press B and wait for the output delay before stopping if your fixture holds the last look.
+
+## Performance tools
+
+Select a clip, then open **Stageworks → Performance tools and notes**. The Clip and Group menus also open this panel.
+
+- Set Fit to beats to stretch a timed source over a number of beats. Zero uses normal speed. Use Forward for sound. Reverse, Ping pong and Random use silent video seeks and depend on keyframe density. Loop and Once are in the clip inspector.
+- Choose a shader and amount for the clip, layer, group or composition. Shader looks need WebGL 2. Use **Composition → Effect chain** for up to eight extra passes, undo, redo and JSON exchange. See [Content SDK](docs/Plugins.md).
+- Select a layer parameter, modulation source, cycle length and depth. Bass, Mid and High use the program mix until you connect the default audio input. The external signal feeds analysis only. Disconnect it in the same panel.
+- Assign multiple layers to the same group number for shared picture opacity, effect settings and ejection. Group 0 leaves the layer independent.
+- Store cue notes or change the ten column keys. For forward non-drop LTC, assign HH:MM:SS:FF to a clip and connect the default audio input to a timecode source. A matching frame launches the first matching clip in each layer on the current deck. Disconnect the input when finished.
+- Under **Output → Screens and slices**, choose a display, open it, then add a slice. Input percentages crop the program. Output percentages, rotation, masks and left/right feather place it. Use Ctrl+D to duplicate. Remove all slices for full-frame output. The primary output also supports corner pinning. Escape closes the focused display. Ctrl+Shift+D closes all. Alignment overlays in Performance tools also appear in recordings and lighting samples.
+
+### Local control API
+
+Start the optional server in Performance tools. Select the token field and copy it. Keep this token private. Native clients connect to 127.0.0.1 at the displayed port with an Authorization header containing Bearer followed by a space and the token. Browser-origin requests are rejected. GET /state reads the mix. POST /command accepts JSON such as `{"action":"column","value":2}`. WebSocket /live sends state at four updates per second and receives the same commands. Supported actions include play, pause, stop, next, sync, column (1–10), bpm (30–300), blackout (boolean) and master, cross or volume (0–1). Stop the server to invalidate access.
+
+### Media preparation
+
+With Python 3 and a separate FFmpeg installation, run `python scripts/ingest.py input.mov output.webm` for studio playback. Use `python scripts/ingest.py input.mov output.mov --format hap_q` for a HAP-capable player. Other export choices are hap and hap_alpha. Existing destinations are protected.
 
 ## Scope
 
-Stageworks 1.1 has up to 16 ten-column decks, up to eight layers, nine procedural sources and one fullscreen program output with a four-corner pin. It uses its own .stageworks show format. Resolume Arena projects, DXV, Wire/FFGL plugins, NDI/Spout, SMPTE timecode, multi-projector slicing and edge blending are outside this version. This is an independent Lenlu Groups product.
+The 1.1 preview includes the Electron studio with 16 decks, eight layers, 30 GLSL looks, nine original generators and 64 shape/motion presets. The separate Qt single-clip player is supplied as source. Native HAP/DXV acceleration, dedicated capture and sharing SDKs, DJ links, VST3 and FFGL hosting and the four-hour 4K qualification remain open. The macOS packages require a macOS version supported by Electron 45. See [phase inventory, architecture, licensing and acceptance tests](docs/Phases.md).
 
 ## Build and verification
 

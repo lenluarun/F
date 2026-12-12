@@ -247,6 +247,7 @@ class Mixer {
     if (!source) return;
     source.closed = true;
     source.frames?.close();
+    source.held?.close();
     if (source.capture) {
       for (const track of source.capture.getTracks()) track.stop();
       source.el.srcObject = null;
@@ -398,6 +399,21 @@ class Mixer {
     if (el instanceof HTMLMediaElement && source.clip.kind !== "camera") {
       const start = source.clip.inPoint || 0,
         end = source.clip.outPoint;
+      // Keep the last presented picture across asynchronous trim and reverse seeks.
+      if (
+        el instanceof HTMLVideoElement &&
+        el.readyState >= 2 &&
+        !el.seeking &&
+        typeof VideoFrame !== "undefined"
+      ) {
+        try {
+          const frame = new VideoFrame(el);
+          source.held?.close();
+          source.held = frame;
+        } catch {
+          /* Media may be between frames during a seek. */
+        }
+      }
       const manual =
         source.clip.kind === "video" &&
         p.direction &&
@@ -470,7 +486,9 @@ class Mixer {
     if (
       !el ||
       source.clip.kind === "audio" ||
-      (el instanceof HTMLMediaElement ? el.readyState < 2 : !el.complete)
+      (el instanceof HTMLMediaElement
+        ? el.readyState < 2 && !source.held
+        : !el.complete)
     )
       return;
     const sw = el.videoWidth || el.naturalWidth,
@@ -481,7 +499,13 @@ class Mixer {
     let dw = l.fit === "stretch" ? w : sw * scale,
       dh = l.fit === "stretch" ? h : sh * scale;
     const decoded = source.frames?.current(el.currentTime);
-    ctx.drawImage(decoded || el, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    ctx.drawImage(
+      decoded || (el.readyState < 2 ? source.held : el),
+      (w - dw) / 2,
+      (h - dh) / 2,
+      dw,
+      dh,
+    );
   }
   frame(show, black, clock) {
     const c = this.canvas,
@@ -629,6 +653,7 @@ class Mixer {
       ctx.drawImage(this.gpu.canvas, 0, 0);
     }
     if (!black) applyLook(ctx, show.effect, clock);
+    if (!black) for (const node of show.chain) applyLook(ctx, node, clock);
     if (!black) alignment(ctx, show.map, clock, w, h);
     this.backend = gpu ? "WebGPU" : "Canvas 2D";
     if (!black && show.master < 1) {

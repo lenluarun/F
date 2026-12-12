@@ -3,6 +3,9 @@ const panel = document.createElement("dialog");
 panel.id = "tools";
 document.body.append(panel);
 function disconnectFFT() {
+  if (mixer.ltc) mixer.ltc.port.onmessage = null;
+  mixer.ltc = null;
+  lastCode = -1;
   mixer.mic?.disconnect();
   mixer.input?.getTracks().forEach((track) => track.stop());
   mixer.input = mixer.mic = mixer.external = null;
@@ -79,6 +82,21 @@ function openTools() {
         );
       }
     }
+    const code = el("input");
+    code.placeholder = "HH:MM:SS:FF";
+    code.value = clip.ltc || "";
+    code.onchange = () => {
+      if (!code.value || validTimecode(code.value)) {
+        clip.ltc = code.value;
+        mark();
+      } else {
+        code.value = clip.ltc || "";
+        say("Enter non-drop HH:MM:SS:FF", true);
+      }
+    };
+    const row = el("label", "", "LTC trigger");
+    row.append(code);
+    playback.append(row);
     effect(playback, p);
     playback.append(
       button("Reset transform and fill", () => {
@@ -109,7 +127,7 @@ function openTools() {
   );
   control(mod, "Depth", l.mod, "depth", 1);
   const inputButton = button(
-    mixer.input ? "Disconnect external FFT" : "Use microphone for FFT",
+    mixer.input ? "Disconnect external FFT" : "Connect FFT and LTC input",
     async () => {
       inputButton.disabled = true;
       try {
@@ -130,6 +148,9 @@ function openTools() {
           mixer.external.fftSize = 512;
           mixer.mic = mixer.ac.createMediaStreamSource(mixer.input);
           mixer.mic.connect(mixer.external);
+          mixer.ltcModule ??= mixer.ac.audioWorklet.addModule("ltc-worklet.js");
+          await mixer.ltcModule;
+          attachLTC();
           mixer.input.getAudioTracks()[0].onended = disconnectFFT;
         }
       } catch (e) {
@@ -141,7 +162,15 @@ function openTools() {
       }
     },
   );
-  mod.append(inputButton);
+  const status = el(
+    "p",
+    "",
+    mixer.ltc
+      ? "Listening for LTC"
+      : "Use the default audio input for FFT and LTC.",
+  );
+  status.id = "ltcStatus";
+  mod.append(inputButton, status);
   const group = section("Group");
   control(group, "Membership · 0 off", l, "group", [0, 1, 2, 3, 4], openTools);
   if (l.group) {
@@ -218,7 +247,7 @@ document.body.append(toolsButton);
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.shiftKey && e.code === "KeyD") {
     e.preventDefault();
-    if (out && !out.closed) out.close();
+    closeScreens();
   }
 });
 let api = null,
@@ -278,4 +307,36 @@ function apiPanel(section) {
       secret,
     );
   }
+}
+let lastCode = -1;
+function attachLTC() {
+  const node = new AudioWorkletNode(mixer.ac, "stageworks-ltc", {
+    numberOfOutputs: 0,
+  });
+  mixer.ltc = node;
+  mixer.mic.connect(node);
+  node.port.onmessage = ({ data }) => {
+    if (node !== mixer.ltc || lastCode === data) return;
+    lastCode = data;
+    const code = [
+      Math.floor(data / 360000),
+      Math.floor(data / 6000) % 60,
+      Math.floor(data / 100) % 60,
+      data % 100,
+    ]
+      .map((n) => String(n).padStart(2, "0"))
+      .join(":");
+    const status = $("ltcStatus");
+    if (status) status.textContent = "LTC " + code;
+    for (const l of show.layers) {
+      const index = l.clips.findIndex(
+        (c, i) => Math.floor(i / COLUMNS) === show.bank && c?.ltc === code,
+      );
+      if (index >= 0) {
+        start(l, index);
+        deck();
+        inspector();
+      }
+    }
+  };
 }
