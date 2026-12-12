@@ -1,8 +1,19 @@
-# Stageworks 1.2 operator manual
+# Stageworks 1.3 operator manual
 
 **Developed by Arunesh · A digital product by Lenlu Groups**
 
 Stageworks mixes a local show on a desktop computer. The desk, the audience output and the optional phone controls have separate jobs. **Program** is the picture sent to the audience. **Preview** is the selected source. **Remote** sends commands to the desktop. No account, browser extension or cloud connection is required.
+
+## Stageworks 1.3 suite
+
+The Windows x64 installer adds **Stageworks** and **Stageworks Converter** to the Lenlu Groups Start menu. Use **Stageworks → Video converter** for batch jobs and previews. See the [converter guide](Converter.md) for formats, lossless settings and limitations.
+
+- Master opacity controls picture only. Master audio controls the program mix and recording. Blackout silences both. Type a value and press Enter or move focus to apply. The transport and row faders use percentages. The inspectors use native parameter units.
+- Browse local folders in Files. Use **…** to pick a directory, **↑** to go up, **♥** to pin a location and **⊞** to switch views. Drag clips to move or swap. Hold Ctrl while dropping to copy. Hover on a deck tab for 400 ms to switch decks.
+- Use the effect stack in Clip, Layer, Group or Composition. Drag a row by its handle to reorder processing. Use **Layer → Blend modes** to select a mixer or compile a local GLSL expression. WebGL 2 is required for the extra modes.
+- **Stageworks → Audio Preferences** routes program and preview, selects FFT and LTC inputs and scans VST folders. Device and channel support depend on Chromium and the OS. Buffer size is a latency request. Native ASIO and VST hosting are unavailable.
+- **Output → Fixture Editor** creates profiles. Choose **Close & save**, then apply **Art-Net lighting** to start output. Static channels follow the pixel data.
+- **Stageworks → Check for Updates** checks the latest stable GitHub release. The updater requires a matching SHA-256 digest. Save before installing. Automatic relaunch targets the bundled Windows setup, a writable Stageworks.app or the standard Stageworks-linux-x64 directory. Other verified packages open in the file manager. Private builds may use the STAGEWORKS_GITHUB_TOKEN environment variable.
 
 ## 1. Prepare the computer
 
@@ -115,7 +126,7 @@ Select **Output → Display and corner pin**. Choose 640 × 360, 1280 × 720 or 
 
 Use a grid or test pattern before aligning. Move one corner at a time using percentages. Keep the corners in perimeter order and avoid crossing edges. Reset corners if the picture disappears. **Screens and slices** lets you open other displays, crop a region of the input and place it on part of an output. Start with a full-frame slice. For a two-way split, use the left 50 percent of the input for the first display and the right 50 percent for the second. Leave both output rectangles full size. Adjust masks, rotation and overlap only after confirming the crops.
 
-Use the **Record** browser tab to save a PNG or start WebM capture. Stop recording and choose a file. Wait for confirmation before quitting. Capture includes Program and its mixed audio. Projector corner pin and the preview listening channel stay outside the recording. A capture approaches its save dialog at about 230 MiB. Reopen a short test recording in an empty slot before committing to a take. Preview audio uses the default listening output. Keep it at zero when that device also feeds the venue.
+Use the **Record** browser tab to save a PNG or start WebM capture. Stop recording and choose a file. Wait for confirmation before quitting. Capture includes Program and its mixed audio. Projector corner pin and the preview listening channel stay outside the recording. A capture approaches its save dialog at about 230 MiB. Reopen a short test recording in an empty slot before committing to a take. Preview audio uses the listening output selected in Audio Preferences. Keep it at zero when that device also feeds the venue.
 
 ## 10. Password-protected phone remote
 

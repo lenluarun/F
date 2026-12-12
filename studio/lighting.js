@@ -49,7 +49,9 @@ act("applyArt", async () => {
   $("applyArt").disabled = true;
   try {
     const order = $("colorOrder").value,
-      channels = order.length;
+      channels = order.length,
+      gamma = activeFixture?.gamma || 1,
+      tail = activeFixture?.static.map((c) => c.value) || [];
     const columns = $("fixtureCols").valueAsNumber || count,
       delay = $("artDelay").valueAsNumber;
     if (
@@ -68,6 +70,7 @@ act("applyArt", async () => {
       universe,
       host,
       channels,
+      extra: tail.length,
       sync: $("artSync").checked,
     });
     artMode = mode;
@@ -84,7 +87,13 @@ act("applyArt", async () => {
       strip.height = Math.ceil(count / columns);
       const frames = [];
       $("artStatus").textContent +=
-        " – " + (universe + Math.ceil(count / Math.floor(512 / channels)) - 1);
+        " – " +
+        (universe +
+          Math.ceil(
+            (count * channels + tail.length) /
+              (Math.floor(512 / channels) * channels),
+          ) -
+          1);
       const ctx = strip.getContext("2d", { willReadFrequently: true });
       let sending = false;
       artTimer = setInterval(
@@ -96,7 +105,10 @@ act("applyArt", async () => {
             ctx.imageSmoothingEnabled = false;
             ctx.drawImage(src, 0, 0, columns, strip.height);
             const rgba = ctx.getImageData(0, 0, columns, strip.height).data;
-            const pixels = new Uint8ClampedArray(count * channels);
+            const pixels = new Uint8ClampedArray(
+              count * channels + tail.length,
+            );
+            pixels.set(tail, count * channels);
             const gain = Number($("artGain").value),
               contrast = Number($("artContrast").value);
             for (let i = 0; i < count; i++) {
@@ -114,15 +126,18 @@ act("applyArt", async () => {
                   ((rgba[index * 4 + k] - 128) * contrast + 128) * gain,
                 ),
               );
-              const white = channels === 4 ? Math.min(r, g, b) : 0;
+              const white = order === "RGBW" ? Math.min(r, g, b) : 0;
               const values = {
                 R: r - white,
                 G: g - white,
                 B: b - white,
                 W: white,
+                A: rgba[index * 4 + 3],
+                L: 0.2126 * r + 0.7152 * g + 0.0722 * b,
               };
               for (let k = 0; k < channels; k++)
-                pixels[offset + k] = values[order[k]];
+                pixels[offset + k] =
+                  255 * Math.pow(Math.min(1, values[order[k]] / 255), gamma);
             }
             const now = performance.now();
             frames.push({ time: now + delay, pixels });

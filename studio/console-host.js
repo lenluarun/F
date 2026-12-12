@@ -18,9 +18,11 @@ const refreshDesk = () => window.dispatchEvent(new Event("studio-update"));
 const assetKey = (c) => c.id || c.kind + "/" + c.name;
 function choose(row, col, fire = false) {
   if (!show.layers[row] || col < 0 || col >= COLUMNS) return;
+  studio.launchTarget = layer();
   li = row;
   si = col;
   if (fire) cue([[layer(), slot()]]);
+  studio.launchTarget = null;
   inspector();
   deck();
 }
@@ -93,6 +95,8 @@ stage
   })
   .catch((e) => say(e.message, true));
 window.studio = {
+  browse: stage.browse,
+  mediaAction: stage.mediaAction,
   snapshot() {
     const files = new Map(catalog);
     for (const l of show.layers)
@@ -181,8 +185,8 @@ window.studio = {
     choose(row, col);
     cancel(layer());
     layer().clips[slot()] = {
-      ...c,
-      params: { ...(c.params || {}) },
+      ...structuredClone(c),
+      params: structuredClone(c.params || {}),
       cues: [...(c.cues || [])],
     };
     start(layer(), slot());

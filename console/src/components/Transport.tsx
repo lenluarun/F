@@ -1,3 +1,4 @@
+import { Numeric } from "./Numeric";
 import { useEffect, useRef } from "react";
 import { host, useDesk } from "../model";
 import { HeadphoneIcon } from "../assets/icons";
@@ -57,14 +58,13 @@ export function Transport() {
         <i className="led" />
         <label>
           BPM{" "}
-          <input
-            type="number"
-            aria-label="Tempo BPM"
-            min="20"
-            max="500"
-            step="0.5"
+          <Numeric
+            name="Tempo BPM"
+            min={20}
+            max={500}
+            step={0.5}
             value={sh.bpm}
-            onChange={(e) => host.changeShow("bpm", +e.target.value)}
+            edit={(v) => host.changeShow("bpm", v)}
           />
         </label>
         <button onClick={() => host.command("tap")}>Tap</button>
@@ -129,31 +129,34 @@ export function Transport() {
           </button>
         ))}
       </div>
-      <label className="bus">
-        A
-        <input
-          aria-label="A/B crossfader"
-          type="range"
-          min="0"
-          max="1"
-          step=".01"
-          value={sh.cross}
-          onChange={(e) => host.changeShow("cross", +e.target.value)}
-        />
-        B
-      </label>
-      <label className="master">
-        Master opacity
-        <input
-          aria-label="Master opacity"
-          type="range"
-          min="0"
-          max="1"
-          step=".01"
-          value={sh.master}
-          onChange={(e) => host.changeShow("master", +e.target.value)}
-        />
-      </label>
+      {(
+        [
+          ["cross", "A/B crossfader"],
+          ["master", "Master opacity"],
+          ["volume", "Master audio"],
+        ] as const
+      ).map(([key, name]) => (
+        <div className="master" key={key}>
+          <span>{name}</span>
+          <Numeric
+            name={name + " %"}
+            min={0}
+            max={100}
+            step={1}
+            value={sh[key] * 100}
+            edit={(v) => host.changeShow(key, v / 100)}
+          />
+          <input
+            aria-label={name}
+            type="range"
+            min={0}
+            max={1}
+            step={0.01}
+            value={sh[key]}
+            onChange={(e) => host.changeShow(key, +e.target.value)}
+          />
+        </div>
+      ))}
       <div className="stereo">
         <div>
           L<Meter side={0} />
@@ -167,6 +170,14 @@ export function Transport() {
         title="Preview audio on the local listening device"
       >
         <HeadphoneIcon />
+        <Numeric
+          name="Preview volume %"
+          value={s.cueVolume * 100}
+          min={0}
+          max={100}
+          step={1}
+          edit={(v) => host.setCueMix(v / 100)}
+        />
         <input
           aria-label="Preview audio volume"
           type="range"

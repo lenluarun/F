@@ -66,8 +66,16 @@ function start(l, i) {
     say("Open Live input and start the video device for this session.", true);
     return;
   }
-  l.active = i;
-  mixer.launch(l, l.clips[i], show.fade);
+  const clip = l.clips[i];
+  const target =
+    clip.target === "Free Layer"
+      ? show.layers.find((x) => !mixer.tracks.has(x))
+      : clip.target === "Active Layer"
+        ? studio.launchTarget || layer()
+        : l;
+  if (!target) return say("No free layer", true);
+  target.active = target === l ? i : -1;
+  mixer.launch(target, clip, show.fade);
 }
 function cue(entries, column = false) {
   const now = performance.now();
@@ -347,7 +355,10 @@ act("addBank", () => {
   if (show.banks.length >= 16) return;
   show.columnRules.push(...Array.from({ length: COLUMNS }, () => rules()));
   show.banks.push("Deck " + (show.banks.length + 1));
-  for (const l of show.layers) l.clips.push(...Array(COLUMNS).fill(null));
+  for (const l of show.layers)
+    l.clips.push(
+      ...l.clips.slice(0, COLUMNS).map((c) => (c?.persistent ? c : null)),
+    );
   show.bank = show.banks.length - 1;
   si = 0;
   bankMenu();

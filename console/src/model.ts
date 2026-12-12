@@ -14,6 +14,13 @@ export type Clip = Label & {
   name: string;
   id?: string;
   file?: string;
+  thumbnail?: string;
+  trigger?: string;
+  persistent?: boolean;
+  stripAudio?: boolean;
+  stripVideo?: boolean;
+  bytes?: number;
+  modified?: number;
   params?: Params;
   cues?: number[];
   inPoint?: number;
@@ -97,7 +104,34 @@ type Runtime = {
   stereo?: { rms: number[]; peak: number[]; block: number };
   tracks: Map<Layer, Track>;
 };
+export type Folder = { dir: string; name: string };
+export type Listing = {
+  dir: string;
+  parent: string;
+  rows: (Folder | Clip)[];
+  total: number;
+  recent: string[];
+  roots: string[];
+  favorites: string[];
+};
 type Host = {
+  edit: (key: string, value: unknown) => void;
+  dropCell: (
+    from: number,
+    index: number,
+    row: number,
+    col: number,
+    copy: boolean,
+  ) => void;
+  addFX: (row: number, col: number, look: string) => void;
+  looks: string[];
+  mixNames: Record<string, string>;
+  routePreview: (media: HTMLMediaElement) => () => void;
+  releasePiano: (clip: Clip) => void;
+  selection: string;
+  clipboardScope: string;
+  browse: (action: string, dir?: string, offset?: number) => Promise<Listing>;
+  mediaAction: (action: string, id?: string) => Promise<unknown>;
   can: (id: string) => boolean;
   snapshot: () => Snap;
   mediaURL: (c: Clip) => string;
@@ -187,6 +221,7 @@ export const blends = {
   difference: "Difference",
   "color-dodge": "Color dodge",
   "color-burn": "Color burn",
+  ...host.mixNames,
 };
 export const keyOf = (c: Clip) => c.id || c.kind + "/" + c.name;
 export const tc = (sec: number) => {

@@ -1,3 +1,4 @@
+import { Numeric } from "./Numeric";
 import React from "react";
 import { blends, host, tab, useDesk, type Layer, type Params } from "../model";
 import { Art, useInfo } from "./Artwork";
@@ -68,7 +69,7 @@ function Slider({
           onChange={(e) => edit(+e.target.value)}
         />
       </label>
-      <output>{+value.toFixed(2)}</output>
+      <Numeric {...{ name, value, min, max, step, edit }} />
       {learn && (
         <button
           className="diamond"
@@ -162,7 +163,9 @@ export function LeftInspector() {
             <Section name={l.name + " · Video"}>
               {parameter("opacity", "Layer opacity", 0, 1)}
               <label className="line">
-                Blend
+                <button onClick={() => host.command("blendModes")}>
+                  Blend modes…
+                </button>
                 <select
                   value={l.blend}
                   onChange={(e) =>

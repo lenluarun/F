@@ -1,3 +1,4 @@
+import { clipMenu, swatches } from "./components/ClipMenu";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import styles from "./desk.css?inline";
@@ -141,6 +142,9 @@ shadow.addEventListener("contextmenu", (event) => {
                   ? "Composition"
                   : x.closest(".menuItem")?.querySelector("button")
                       ?.textContent || "View";
+  host.clipboardScope = ["Deck", "Layer", "Column", "Group"].includes(group)
+    ? group
+    : "Clip";
   const items: Record<string, () => void> = {};
   if (x instanceof HTMLInputElement) {
     if (x.type === "range")
@@ -164,6 +168,9 @@ shadow.addEventListener("contextmenu", (event) => {
         };
   }
   if (asset) {
+    if (asset.dataset.id)
+      items["Convert media…"] = () =>
+        void host.mediaAction("convert", asset.dataset.id);
     items["Select media"] = () => asset.click();
     items["Launch in selected slot"] = () =>
       asset.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
@@ -184,6 +191,12 @@ shadow.addEventListener("contextmenu", (event) => {
   });
   popup.replaceChildren();
   popup.setAttribute("role", "menu");
+  if (group === "Clip")
+    clipMenu(
+      popup,
+      dismiss,
+      shadow.querySelectorAll<HTMLCanvasElement>(".monitors canvas")[1],
+    );
   for (const [label, fn] of Object.entries(items)) {
     const b = document.createElement("button");
     b.textContent = label;
@@ -194,6 +207,7 @@ shadow.addEventListener("contextmenu", (event) => {
     };
     popup.append(b);
   }
+  if (group === "Clip" && host.snapshot().selected) swatches(popup, dismiss);
   shadow.append(popup);
   popup.style.left =
     Math.max(0, Math.min(innerWidth - popup.offsetWidth - 4, e.clientX)) + "px";

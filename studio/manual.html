@@ -3,10 +3,12 @@
 <body id="start"><img src="assets/lenlu.svg" alt="Lenlu Groups"><a href="#start" class="top">↑ Index</a>
 <nav id="TOC" role="doc-toc">
 <ul>
-<li><a href="#stageworks-12-operator-manual"
-id="toc-stageworks-12-operator-manual">Stageworks 1.2 operator
+<li><a href="#stageworks-13-operator-manual"
+id="toc-stageworks-13-operator-manual">Stageworks 1.3 operator
 manual</a>
 <ul>
+<li><a href="#stageworks-13-suite"
+id="toc-stageworks-13-suite">Stageworks 1.3 suite</a></li>
 <li><a href="#1-prepare-the-computer" id="toc-1-prepare-the-computer">1.
 Prepare the computer</a></li>
 <li><a href="#2-a-first-mix-in-five-minutes"
@@ -42,7 +44,7 @@ shutdown</a></li>
 </ul></li>
 </ul>
 </nav>
-<h1 id="stageworks-12-operator-manual">Stageworks 1.2 operator
+<h1 id="stageworks-13-operator-manual">Stageworks 1.3 operator
 manual</h1>
 <p><strong>Developed by Arunesh · A digital product by Lenlu
 Groups</strong></p>
@@ -52,6 +54,41 @@ audience output and the optional phone controls have separate jobs.
 <strong>Preview</strong> is the selected source. <strong>Remote</strong>
 sends commands to the desktop. No account, browser extension or cloud
 connection is required.</p>
+<h2 id="stageworks-13-suite">Stageworks 1.3 suite</h2>
+<p>The Windows x64 installer adds <strong>Stageworks</strong> and
+<strong>Stageworks Converter</strong> to the Lenlu Groups Start menu.
+Use <strong>Stageworks → Video converter</strong> for batch jobs and
+previews. See the <a href="Converter.md">converter guide</a> for
+formats, lossless settings and limitations.</p>
+<ul>
+<li>Master opacity controls picture only. Master audio controls the
+program mix and recording. Blackout silences both. Type a value and
+press Enter or move focus to apply. The transport and row faders use
+percentages. The inspectors use native parameter units.</li>
+<li>Browse local folders in Files. Use <strong>…</strong> to pick a
+directory, <strong>↑</strong> to go up, <strong>♥</strong> to pin a
+location and <strong>⊞</strong> to switch views. Drag clips to move or
+swap. Hold Ctrl while dropping to copy. Hover on a deck tab for 400 ms
+to switch decks.</li>
+<li>Use the effect stack in Clip, Layer, Group or Composition. Drag a
+row by its handle to reorder processing. Use <strong>Layer → Blend
+modes</strong> to select a mixer or compile a local GLSL expression.
+WebGL 2 is required for the extra modes.</li>
+<li><strong>Stageworks → Audio Preferences</strong> routes program and
+preview, selects FFT and LTC inputs and scans VST folders. Device and
+channel support depend on Chromium and the OS. Buffer size is a latency
+request. Native ASIO and VST hosting are unavailable.</li>
+<li><strong>Output → Fixture Editor</strong> creates profiles. Choose
+<strong>Close &amp; save</strong>, then apply <strong>Art-Net
+lighting</strong> to start output. Static channels follow the pixel
+data.</li>
+<li><strong>Stageworks → Check for Updates</strong> checks the latest
+stable GitHub release. The updater requires a matching SHA-256 digest.
+Save before installing. Automatic relaunch targets the bundled Windows
+setup, a writable Stageworks.app or the standard Stageworks-linux-x64
+directory. Other verified packages open in the file manager. Private
+builds may use the STAGEWORKS_GITHUB_TOKEN environment variable.</li>
+</ul>
 <h2 id="1-prepare-the-computer">1. Prepare the computer</h2>
 <ol type="1">
 <li>Choose the package for the show machine. Windows x64 has a per-user
@@ -388,8 +425,8 @@ before quitting. Capture includes Program and its mixed audio. Projector
 corner pin and the preview listening channel stay outside the recording.
 A capture approaches its save dialog at about 230 MiB. Reopen a short
 test recording in an empty slot before committing to a take. Preview
-audio uses the default listening output. Keep it at zero when that
-device also feeds the venue.</p>
+audio uses the listening output selected in Audio Preferences. Keep it
+at zero when that device also feeds the venue.</p>
 <h2 id="10-password-protected-phone-remote">10. Password-protected phone
 remote</h2>
 <ol type="1">

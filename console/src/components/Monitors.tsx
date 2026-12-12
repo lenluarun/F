@@ -11,6 +11,7 @@ export function Monitors() {
   const pg = useRef<HTMLCanvasElement>(null),
     pv = useRef<HTMLCanvasElement>(null),
     timeRef = useRef<HTMLSpanElement>(null),
+    position = useRef<HTMLInputElement>(null),
     scrub = useRef<HTMLInputElement>(null);
   const [grid, setGrid] = useState(false),
     [playing, setPlaying] = useState(true),
@@ -40,6 +41,7 @@ export function Monitors() {
       if (media instanceof HTMLMediaElement && Number.isFinite(media.duration))
         media.currentTime = Math.min(phase, media.duration);
     };
+    let release: (() => void) | undefined;
     let wasPlaying: boolean | undefined;
     const draw = (t: number) => {
       const settings = host.runtime.monitor;
@@ -64,6 +66,8 @@ export function Monitors() {
       if (clip?.kind === "generator")
         host.drawPreset(pc, clip.name, 320, 180, phase);
       if (media instanceof HTMLMediaElement) {
+        if (control.current.volume > 0 && !release)
+          release = host.routePreview(media);
         media.volume = control.current.volume;
         media.muted = control.current.volume === 0;
         if (wasPlaying !== control.current.playing) {
@@ -125,6 +129,8 @@ export function Monitors() {
         pc.fillText(tc(phase), 160, 95);
       }
       cueHead.time = phase;
+      if (position.current && !position.current.matches(":focus"))
+        position.current.value = phase.toFixed(2);
       if (scrub.current && document.activeElement !== scrub.current)
         scrub.current.value = String(
           phase % (Number(scrub.current.max) || 3600),
@@ -140,6 +146,7 @@ export function Monitors() {
     };
     raf = requestAnimationFrame(draw);
     return () => {
+      release?.();
       cancelAnimationFrame(raf);
       cueHead.seek = () => {};
       if (media instanceof HTMLMediaElement) {
@@ -226,6 +233,24 @@ export function Monitors() {
           step=".01"
           defaultValue="0"
           onInput={(e) => cueHead.seek(+e.currentTarget.value)}
+        />
+        <input
+          ref={position}
+          aria-label="Preview seconds"
+          className="numeric"
+          type="number"
+          min="0"
+          step=".01"
+          max={duration}
+          onBlur={(e) => {
+            if (Number.isFinite(e.target.valueAsNumber))
+              cueHead.seek(
+                Math.max(0, Math.min(duration, e.target.valueAsNumber)),
+              );
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
         />
       </div>
     </section>

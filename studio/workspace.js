@@ -416,27 +416,16 @@
     undo: () => restore(undo, redo),
     redo: () => restore(redo, undo),
     copySlot: () => {
-      if (get()) {
-        copied = structuredClone(get());
-        say("Copied " + copied.name);
-      }
+      copied = captureNode("Clip", false) || copied;
     },
     cutSlot: () => {
-      if (get()) {
-        actions.copySlot();
-        $("clearClip").click();
-      }
+      copied = captureNode("Clip", true) || copied;
     },
     pasteSlot: () => {
-      if (copied) {
-        const l = layer();
-        cancel(l);
-        if (l.active === slot()) stop(l);
-        l.clips[slot()] = structuredClone(copied);
-        mark();
-        inspector();
-      }
+      if (copied) pasteNode(copied);
     },
+    selectAll: () => studio.edit("selection", "filled"),
+    selectEmpty: () => studio.edit("selection", "all"),
     duplicateLayer: () => {
       if (show.layers.length < 8) {
         const l = structuredClone(layer());
@@ -486,24 +475,32 @@
       inspector();
     },
   };
-  function target(k) {
-    return {
-      Composition: show.effect,
-      Group: show.groups[layer().group - 1],
-      Layer: layer().effect,
-      Clip: get()?.params,
-    }[k];
+  for (const scope of ["Layer", "Column", "Deck", "Group"]) {
+    for (const op of ["copy", "cut", "paste"]) {
+      actions[op + scope + "Node"] = () => {
+        if (op === "paste") {
+          if (copied?.scope === scope) pasteNode(copied);
+        } else copied = captureNode(scope, op === "cut") || copied;
+      };
+    }
   }
-  for (const k of ["Composition", "Group", "Layer", "Clip"]) {
-    actions["copy" + k] = () => {
-      const t = target(k);
-      if (t) fx = readLook(t);
+  for (const scope of ["Composition", "Group", "Layer", "Clip"]) {
+    actions["stack" + scope] = () => editChain(scope);
+    actions["copy" + scope] = () => {
+      const node = scopeNode(scope);
+      if (node)
+        fx = {
+          ...readLook(fxState(scope)),
+          filters: structuredClone(node.filters),
+          chain: structuredClone(node.chain || []),
+        };
     };
-    actions["paste" + k] = () => {
-      if (k === "Clip" && get()) get().params ??= {};
-      const t = target(k);
-      if (t && fx) {
-        Object.assign(t, fx);
+    actions["paste" + scope] = () => {
+      const node = scopeNode(scope);
+      if (node && fx) {
+        Object.assign(fxState(scope), readLook(fx));
+        node.chain = structuredClone(fx.chain);
+        if (scope === "Clip") node.filters = structuredClone(fx.filters);
         mark();
       }
     };
@@ -518,12 +515,18 @@
     if (id === "labelGroup") return !!layer().group;
     if (id === "labelClip") return !!get();
     if (id === "previewClip") return !!get() && get().kind !== "camera";
+    if (studio.selection && ["copySlot", "cutSlot"].includes(id)) return true;
     if (["copySlot", "cutSlot", "clearClip", "triggerClip"].includes(id))
       return !!get();
+    if (id.endsWith("Node"))
+      return id.startsWith("paste")
+        ? copied?.scope === id.slice(5, -4)
+        : !id.includes("Group") || !!layer().group;
+    if (id.startsWith("stack")) return !!scopeNode(id.slice(5));
     if (id === "pasteSlot") return !!copied;
-    if (id.startsWith("copy")) return !!target(id.slice(4));
+    if (id.startsWith("copy")) return !!scopeNode(id.slice(4));
     if (id.startsWith("paste"))
-      return !!fx && (id === "pasteClip" ? !!get() : !!target(id.slice(5)));
+      return !!fx && (id === "pasteClip" ? !!get() : !!scopeNode(id.slice(5)));
     return !$(id)?.disabled;
   };
   for (const scope of ["Layer", "Column", "Clip", "Group"])
@@ -654,7 +657,7 @@
   document.addEventListener("keydown", (e) => {
     if (
       !(e.ctrlKey || e.metaKey) ||
-      e.altKey ||
+      (e.altKey && !["a", "p"].includes(e.key.toLowerCase())) ||
       e.repeat ||
       document.querySelector("dialog[open]") ||
       e
@@ -662,6 +665,27 @@
         .some((n) => n.matches?.("textarea,input,select,[contenteditable]"))
     )
       return;
+    const key = e.key.toLowerCase();
+    if (!e.shiftKey && (key === "a" || (e.altKey && key === "p"))) {
+      e.preventDefault();
+      studio.command(
+        key === "p" ? "shot" : e.altKey ? "selectEmpty" : "selectAll",
+      );
+      return;
+    }
+    if (
+      !e.shiftKey &&
+      "xcv".includes(key) &&
+      studio.clipboardScope !== "Clip"
+    ) {
+      e.preventDefault();
+      studio.command(
+        { x: "cut", c: "copy", v: "paste" }[key] +
+          studio.clipboardScope +
+          "Node",
+      );
+      return;
+    }
     const action = (
       e.shiftKey
         ? { s: "collect", z: "redo", a: "editScreens", c: "settings" }

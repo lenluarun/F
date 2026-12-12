@@ -123,8 +123,10 @@ export function useInfo(c?: Clip | null) {
 export function Art({ clip }: { clip: Clip }) {
   const i = useInfo(clip),
     thumb = useDesk((s) => s.snap.thumbs[clip.name]);
-  if (i.src || thumb)
-    return <img draggable={false} alt="" src={i.src || thumb} />;
+  if (clip.thumbnail || i.src || thumb)
+    return (
+      <img draggable={false} alt="" src={clip.thumbnail || i.src || thumb} />
+    );
   if (i.waves)
     return (
       <svg

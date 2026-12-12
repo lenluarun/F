@@ -4,7 +4,18 @@ Stageworks is a standalone desktop visual performance mixer from Lenlu Groups. L
 
 **[Read the operator manual](docs/Manual.md)** · Developed by Arunesh for Lenlu Groups. In the app, choose **Help → User manual** for the offline edition.
 
-## New in the 1.2 preview
+## Stageworks 1.3 suite
+
+The Windows x64 installer adds **Stageworks** and **Stageworks Converter** to the Lenlu Groups Start menu. Use **Stageworks → Video converter** for batch jobs and previews. See the [converter guide](docs/Converter.md) for formats, lossless settings and limitations.
+
+- Master opacity controls picture only. Master audio controls the program mix and recording. Blackout silences both. Type a value and press Enter or move focus to apply. The transport and row faders use percentages. The inspectors use native parameter units.
+- Browse local folders in Files. Use **…** to pick a directory, **↑** to go up, **♥** to pin a location and **⊞** to switch views. Drag clips to move or swap. Hold Ctrl while dropping to copy. Hover on a deck tab for 400 ms to switch decks.
+- Use the effect stack in Clip, Layer, Group or Composition. Drag a row by its handle to reorder processing. Use **Layer → Blend modes** to select a mixer or compile a local GLSL expression. WebGL 2 is required for the extra modes.
+- **Stageworks → Audio Preferences** routes program and preview, selects FFT and LTC inputs and scans VST folders. Device and channel support depend on Chromium and the OS. Buffer size is a latency request. Native ASIO and VST hosting are unavailable.
+- **Output → Fixture Editor** creates profiles. Choose **Close & save**, then apply **Art-Net lighting** to start output. Static channels follow the pixel data.
+- **Stageworks → Check for Updates** checks the latest stable GitHub release. The updater requires a matching SHA-256 digest. Save before installing. Automatic relaunch targets the bundled Windows setup, a writable Stageworks.app or the standard Stageworks-linux-x64 directory. Other verified packages open in the file manager. Private builds may use the STAGEWORKS_GITHUB_TOKEN environment variable.
+
+## Changes in the 1.2 preview
 
 - **Workspace** resizes and reorders the dock. Drag panel seams, save a preset and choose preview size, fit or frame rate.
 - **GPU** lists local graphics information and requests permission for WebGPU. Canvas 2D is the default. Device preferences are subject to operating system support.
@@ -14,7 +25,7 @@ Stageworks is a standalone desktop visual performance mixer from Lenlu Groups. L
 
 ## Install on Windows
 
-Download **Lenlu-Stageworks-Setup-1.2.0-x64.exe** from the [Stageworks preview release](https://github.com/lenluarun/F/releases/tag/stageworks-v1.2.0). Run the installer, then open **Lenlu Groups → Stageworks** in Start. The installer includes the application, media runtime, demo sources and this guide. It installs under your Windows account and runs offline. The distribution is unsigned.
+Use **Lenlu-Stageworks-Setup-1.3.0-x64.exe** from the Windows x64 artifact on the [builds page](https://github.com/lenluarun/stageworks/actions/workflows/windows.yml). Run the installer, then open **Lenlu Groups → Stageworks** in Start. The installer includes the application, media runtime, demo sources and this guide. It installs under your Windows account and runs offline. The distribution is unsigned.
 
 For portable use, extract the entire Windows x64 ZIP and open **Stageworks.exe** inside the extracted folder. Keep its DLLs and resources alongside the executable. The target platform is 64-bit Windows 10 (build 19041 or later) and Windows 11. On a show computer, try your clips and displays at the intended resolution before going live.
 
@@ -33,7 +44,7 @@ The Source ZIP contains the full source, WGSL shaders, compiled frontend, sample
 5. Choose **Output → Display and corner pin** to select an extended display and set program resolution and frame rate. **Open output** sends the show there. Escape closes the output window. In **Record**, capture the mixed program and audio as WebM or save a PNG.
 6. Choose **Composition → Save show** or **Collect show and media**. The studio reads eight-column Stageworks 1.0 projects and maps their assignments and active clips to ten-column decks. Save a new copy for use with 1.2.
 
-The diamond beside a layer parameter learns a MIDI CC from the next controller movement. Click an assigned diamond to clear it. Preview audio has its own listening level on the default output device and stays outside the program recording. Timecode displays elapsed media time at 30 non-drop frames per second.
+The diamond beside a layer parameter learns a MIDI CC from the next controller movement. Click an assigned diamond to clear it. Preview audio has its own listening level on the selected preview device and stays outside the program recording. Timecode displays elapsed media time at 30 non-drop frames per second.
 
 ## Rendering and meters
 
@@ -55,7 +66,7 @@ The master audio worklet measures left/right RMS and a four-times oversampled in
 | Layer controls | Adjust opacity, audio gain, playback speed, zoom, pan, rotation, hue, saturation, brightness and contrast. Use Move up and Down to change the drawing order. Add blur or increase Audio zoom to make the layer pulse with the mixed audio. Select one of eight blend modes and choose cover, contain or stretch. |
 | Loop / Mute / Pause / Position | Control local media playback. Pause also freezes an animated source. The position slider seeks through timed media. |
 | A/B crossfader | Assign each layer to A, B or Thru. Moving the fader changes the picture opacity and audio level of the assigned layers. Thru layers keep their own levels. |
-| Master / Blackout | Control overall picture and audio level. The B key toggles blackout. Playback continues during blackout. |
+| Master / Blackout | Use separate picture and audio levels. The B key toggles blackout. Playback continues during blackout. |
 | Output & control | Select 360p, 720p or 1080p at a 30 or 60 fps target, fullscreen display, four-corner perspective alignment, MIDI input or local OSC control. |
 | Snapshot / Record | Save the program as PNG or record it with the mixed audio as WebM. Stop recording and choose a destination to keep it. Recording automatically moves to the save dialog at about 230 MiB. Corner pin applies only to the display. |
 
@@ -100,12 +111,12 @@ With Python 3 and a separate FFmpeg installation, run `python scripts/ingest.py 
 
 ## Scope
 
-The 1.2 preview includes the Electron studio with 16 decks, eight layers, 30 GLSL looks, nine original generators and 64 shape/motion presets. The separate Qt single-clip player is supplied as source. Native HAP/DXV acceleration, dedicated capture and sharing SDKs, DJ links, VST3 and FFGL hosting and the four-hour 4K qualification remain open. The macOS packages require a macOS version supported by Electron 45. See [phase inventory, architecture, licensing and acceptance tests](docs/Phases.md).
+The 1.3 preview includes the Electron studio with 16 decks, eight layers, 30 GLSL looks, nine original generators and 64 shape/motion presets. The separate Qt single-clip player is supplied as source. Native HAP/DXV acceleration, dedicated capture and sharing SDKs, DJ links, VST3 and FFGL hosting and the four-hour 4K qualification remain open. The macOS packages require a macOS version supported by Electron 45. See [phase inventory, architecture, licensing and acceptance tests](docs/Phases.md).
 
 ## Build and verification
 
 Install Node.js 24 and Python 3. Run **npm ci**, **python scripts/generate_mock_media.py**, then **npm run electron:dev** to build and open the desktop studio on Windows, Linux or macOS. **npm run package:zip** rebuilds, archives and verifies the source distribution. The optional **--video** flag for the sample generator rebuilds the bundled VP8 loop using FFmpeg. On Linux and macOS, **npm run build** followed by **node scripts/package-native.mjs** creates a standalone native package for the host.
 
-On x64 Windows, install PowerShell 7 and Inno Setup 6. Run **pwsh -File ./build.ps1** in the project directory. The build downloads the pinned Electron runtime and executable branding tool, verifies their SHA-256 hashes and creates the installer, portable ZIP and SHA256SUMS.txt in dist. The installed app uses local application files and opens its own windows.
+On x64 Windows, install PowerShell 7 and Inno Setup 6. Run **pwsh -File ./build.ps1** in the project directory. The build downloads the pinned Electron runtime, FFmpeg tools and executable branding tool, verifies their SHA-256 hashes and creates the installer, portable ZIP and SHA256SUMS.txt in dist. The installed app uses local application files and opens its own windows.
 
 The Windows workflow installs the EXE, launches the actual application and exercises simulated camera capture and device release, clip trimming, Art-Net input and output, multiple decks, crossfader assignment, layer order, clip cues, local video and audio decoding, blackout, OSC, fullscreen output pixels, corner pin settings, PNG export, WebM recording, media collection, show reopening and uninstallation. The driver supplies fixture paths to the native file dialogs. Physical projectors, camera drivers, lighting fixtures and MIDI controllers require an on-device check. Electron and Chromium license notices ship alongside the portable executable and in the installation directory.

@@ -1,6 +1,10 @@
 "use strict";
 const TAU = Math.PI * 2;
 function drawPreset(ctx, name, w, h, t) {
+  if (name === "Blank") {
+    ctx.clearRect(0, 0, w, h);
+    return;
+  }
   ctx.save();
   ctx.scale(w / 640, h / 360);
   ctx.fillStyle = "#070713";
@@ -210,11 +214,13 @@ class Mixer {
   }
   audio() {
     if (!this.ac) {
-      this.ac = new AudioContext();
+      this.ac = audioContext();
       this.bus = this.ac.createGain();
       this.pan = this.ac.createStereoPanner();
       this.pan.connect(this.bus);
-      this.bus.connect(this.ac.destination);
+      this.delay = this.ac.createDelay(0.5);
+      this.bus.connect(this.delay).connect(this.ac.destination);
+      routeMaster().catch((e) => this.report(e.message, true));
       this.ac.audioWorklet
         .addModule("meter-worklet.js")
         .then(() => {
@@ -480,12 +486,12 @@ class Mixer {
       }
       source.manual = manual;
       source.gain.gain.setTargetAtTime(
-        l.muted ? 0 : l.volume * gain,
+        l.muted || source.clip.stripAudio ? 0 : l.volume * gain,
         this.ac.currentTime,
         0.012,
       );
     }
-    if (skip) return;
+    if (skip || source.clip.stripVideo) return;
     if (source.clip.kind === "generator") {
       source.surface ??= new OffscreenCanvas(640, 360);
       const stamp =
@@ -516,10 +522,15 @@ class Mixer {
     const sw = el.videoWidth || el.naturalWidth,
       sh = el.videoHeight || el.naturalHeight;
     if (!sw || !sh) return;
+    const fit = p.fit || l.fit;
     const scale =
-      l.fit === "contain" ? Math.min(w / sw, h / sh) : Math.max(w / sw, h / sh);
-    let dw = l.fit === "stretch" ? w : sw * scale,
-      dh = l.fit === "stretch" ? h : sh * scale;
+      fit === "original"
+        ? 1
+        : fit === "contain"
+          ? Math.min(w / sw, h / sh)
+          : Math.max(w / sw, h / sh);
+    let dw = fit === "stretch" ? w : sw * scale,
+      dh = fit === "stretch" ? h : sh * scale;
     const decoded = source.frames?.current(el.currentTime);
     ctx.drawImage(
       decoded || (el.readyState < 2 ? source.held : el),
@@ -551,8 +562,18 @@ class Mixer {
       this.gpu?.ready &&
       !show.layers.some(
         (l) =>
-          l.active >= 0 &&
-          (l.mod.wave !== "Off" ||
+          this.tracks.has(l) &&
+          (l.active < 0 ||
+            l.clips[l.active]?.filters ||
+            !Object.hasOwn(
+              stockModes,
+              l.clips[l.active]?.params?.blend || l.blend,
+            ) ||
+            l.chain?.length ||
+            l.clips[l.active]?.chain?.length ||
+            l.clips[l.active]?.params?.fit ||
+            l.clips[l.active]?.stripVideo ||
+            l.mod.wave !== "Off" ||
             l.group ||
             l.effect.look !== "Off" ||
             (l.clips[l.active]?.params?.look &&
@@ -578,13 +599,24 @@ class Mixer {
     ctx.fillRect(0, 0, w, h);
     if (this.bus)
       this.bus.gain.setTargetAtTime(
-        black ? 0 : show.master * show.volume,
+        black ? 0 : show.volume,
         this.ac.currentTime,
         0.015,
       );
     for (const original of show.layers) {
       const tr = this.tracks.get(original);
-      const l = modulate(original, clock, show, this);
+      let l = modulate(original, clock, show, this);
+      const f = tr?.now.clip.filters;
+      if (f)
+        l = {
+          ...l,
+          hue: l.hue + (f.hue || 0),
+          saturation: l.saturation * (f.saturation ?? 1),
+          brightness: l.brightness * (f.brightness ?? 1),
+          contrast: l.contrast * (f.contrast ?? 1),
+          blur: l.blur + (f.blur || 0),
+          react: l.react + (f.react || 0),
+        };
       const group = show.groups[l.group - 1];
       if (!tr) continue;
       const hidden = l.bypass || (solo && !l.solo);
@@ -603,6 +635,29 @@ class Mixer {
         tr.old = null;
       }
       const el = tr.now.el;
+      if (
+        tr.now.clip.transport === "Autopilot" &&
+        !tr.paused &&
+        l.active >= 0 &&
+        (el?.ended ||
+          (el?.currentTime >= tr.now.clip.outPoint &&
+            tr.now.clip.outPoint != null) ||
+          (!el && tr.now.phase >= 4))
+      ) {
+        const base = Math.floor(l.active / COLUMNS) * COLUMNS;
+        for (let j = 1; j < COLUMNS; j++) {
+          const next = base + ((l.active + j) % COLUMNS);
+          if (l.clips[next]) {
+            queueMicrotask(() => {
+              if (this.tracks.get(original) === tr) {
+                start(original, next);
+                deck();
+              }
+            });
+            break;
+          }
+        }
+      }
       const direct =
         gpu &&
         !tr.old &&
@@ -651,10 +706,26 @@ class Mixer {
       }
       ctx.save();
       applyLook(sc, p, clock);
+      for (const node of tr.now.clip.chain || []) applyLook(sc, node, clock);
       applyLook(sc, l.effect, clock);
+      for (const node of l.chain || []) applyLook(sc, node, clock);
       applyLook(sc, group, clock);
-      ctx.globalAlpha = l.opacity * weight * (group?.opacity ?? 1);
-      ctx.globalCompositeOperation = blend;
+      for (const node of group?.chain || []) applyLook(sc, node, clock);
+      const special = !Object.hasOwn(stockModes, blend),
+        amount = l.opacity * weight * (group?.opacity ?? 1);
+      let draw = ctx;
+      if (special) {
+        this.transformed ??= document.createElement("canvas").getContext("2d");
+        draw = this.transformed;
+        if (draw.canvas.width !== w || draw.canvas.height !== h) {
+          draw.canvas.width = w;
+          draw.canvas.height = h;
+        }
+        draw.clearRect(0, 0, w, h);
+        draw.save();
+      }
+      draw.globalAlpha = special ? 1 : amount;
+      draw.globalCompositeOperation = special ? "source-over" : blend;
       if (
         l.hue ||
         l.saturation !== 1 ||
@@ -662,7 +733,7 @@ class Mixer {
         l.contrast !== 1 ||
         l.blur
       )
-        ctx.filter =
+        draw.filter =
           "hue-rotate(" +
           l.hue +
           "deg) saturate(" +
@@ -674,11 +745,15 @@ class Mixer {
           ") blur(" +
           l.blur +
           "px)";
-      ctx.translate(w * (0.5 + panX), h * (0.5 + panY));
-      ctx.rotate((angle * Math.PI) / 180);
+      draw.translate(w * (0.5 + panX), h * (0.5 + panY));
+      draw.rotate((angle * Math.PI) / 180);
       const z = zoom * (1 + this.level * l.react);
-      ctx.scale(z, z);
-      ctx.drawImage(this.buffer, -w / 2, -h / 2);
+      draw.scale(z, z);
+      draw.drawImage(this.buffer, -w / 2, -h / 2);
+      if (special) {
+        draw.restore();
+        customLayer(ctx, draw.canvas, blend, amount, clock);
+      }
       ctx.restore();
     }
     if (gpu) {

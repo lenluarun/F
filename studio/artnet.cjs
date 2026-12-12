@@ -49,11 +49,19 @@ class Lighting {
         config.host.endsWith(".255"))
     )
       throw Error("Enter the unicast IPv4 address of the receiving device.");
-    const channels = config.channels ?? 3;
+    const channels = config.channels ?? 3,
+      extra = config.extra ?? 0;
     if (
       config.mode === "output" &&
-      (![3, 4].includes(channels) ||
-        config.universe + Math.ceil(config.count / Math.floor(512 / channels)) >
+      (![1, 3, 4].includes(channels) ||
+        !Number.isInteger(extra) ||
+        extra < 0 ||
+        extra > 32 ||
+        config.universe +
+          Math.ceil(
+            (config.count * channels + extra) /
+              (Math.floor(512 / channels) * channels),
+          ) >
           32768 ||
         !Number.isInteger(config.count) ||
         config.count < 1 ||
@@ -103,7 +111,7 @@ class Lighting {
   pixels(rgb) {
     if (this.mode !== "output" || !(rgb instanceof Uint8Array)) return;
     const { count, channels = 3, host, universe, sync } = this.config;
-    if (rgb.length !== count * channels) return;
+    if (rgb.length !== count * channels + (this.config.extra ?? 0)) return;
     this.sequence = (this.sequence % 255) + 1;
     const stride = Math.floor(512 / channels) * channels;
     for (let start = 0; start < rgb.length; start += stride) {
