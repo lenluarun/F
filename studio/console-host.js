@@ -94,6 +94,7 @@ stage
     refreshDesk();
   })
   .catch((e) => say(e.message, true));
+const presetCards = PRESETS.map((name) => ({ name, kind: "generator" }));
 window.studio = {
   browse: stage.browse,
   mediaAction: stage.mediaAction,
@@ -112,9 +113,8 @@ window.studio = {
       output: screens.size > 0 || (!!out && !out.closed),
       cueVolume,
       learn: learnTarget?.key,
-      thumbs,
       assets: [...files.values()],
-      presets: PRESETS.map((name) => ({ name, kind: "generator" })),
+      presets: presetCards,
       selected: layer().clips[slot()],
       status: $("status").textContent,
     };

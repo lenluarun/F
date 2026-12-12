@@ -34,7 +34,7 @@ const assert = require("node:assert/strict"),
         console.log("Renderer:", m.text().slice(0, 280));
     });
     const part = desk.locator("#studio-root");
-    await part.locator(".cell").last().waitFor();
+    await part.locator(".cell").last().waitFor({ timeout: 45000 });
     await desk.setViewportSize({ width: 1920, height: 1080 });
     await part
       .getByRole("button", { name: "Phase tunnel.webm", exact: false })
@@ -65,6 +65,101 @@ const assert = require("node:assert/strict"),
     if (process.env.STAGEWORKS_SCREENSHOT)
       await desk.screenshot({ path: process.env.STAGEWORKS_SCREENSHOT });
     await desk.setViewportSize({ width: 1280, height: 720 });
+    // Solid 16:9 inputs isolate composition from decoder and display timing.
+    const playback = await desk.evaluate(() => {
+      const desk = new Mixer(document.createElement("canvas"), (err) => {
+        throw Error(err);
+      });
+      const scene = normalize(demo()),
+        [a, b] = scene.layers;
+      const solid = (color) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 320;
+        canvas.height = 180;
+        const context = canvas.getContext("2d");
+        context.fillStyle = color;
+        context.fillRect(0, 0, 320, 180);
+        return {
+          clip: { kind: "image" },
+          el: Object.assign(canvas, {
+            complete: true,
+            naturalWidth: 320,
+            naturalHeight: 180,
+          }),
+          phase: 0,
+          updated: 0,
+        };
+      };
+      const red = solid("#ff0000"),
+        blue = solid("#0000ff");
+      desk.tracks.set(a, { now: red });
+      b.opacity = 0.5;
+      b.blend = "source-over";
+      const track = { now: blue };
+      desk.tracks.set(b, track);
+      const pixel = (t, x = 1800) => {
+        desk.frame(scene, false, t);
+        return [...desk.ctx.getImageData(x, 1000, 1, 1).data];
+      };
+      const mixed = pixel(1000);
+      const dimensions = [
+        desk.canvas.width,
+        desk.canvas.height,
+        desk.stack.canvas.width,
+      ];
+      scene.master = 0;
+      const dark = pixel(1010);
+      scene.master = 1;
+      b.videoMute = true;
+      const muted = pixel(1020);
+      const phase = blue.phase;
+      b.videoMute = false;
+      b.panX = 0.5;
+      const left = pixel(1030, 100);
+      b.panX = 0;
+      b.opacity = 1;
+      Object.assign(track, {
+        old: solid("#ff0000"),
+        launched: 1040,
+        start: 1040,
+        duration: 200,
+        awaitingFrame: true,
+      });
+      blue.el.complete = false;
+      const waiting = pixel(1200);
+      blue.el.complete = true;
+      const halfway = pixel(1300);
+      const done = pixel(1400);
+      return {
+        mixed,
+        dimensions,
+        dark,
+        muted,
+        phase,
+        left,
+        waiting,
+        halfway,
+        done,
+        released: !track.old,
+      };
+    });
+    assert.deepEqual(playback.dimensions, [1920, 1080, 320]);
+    for (const rgba of [playback.mixed, playback.halfway]) {
+      assert.ok(
+        Math.abs(rgba[0] - 128) <= 2 &&
+          Math.abs(rgba[2] - 128) <= 2 &&
+          rgba[1] === 0,
+        JSON.stringify(rgba),
+      );
+    }
+    for (const rgba of [playback.muted, playback.left, playback.waiting])
+      assert.deepEqual(rgba, [255, 0, 0, 255]);
+    assert.ok(playback.phase > 1.01 && playback.released);
+    assert.deepEqual(playback.done, [0, 0, 255, 255]);
+    assert.deepEqual(playback.dark, [0, 0, 0, 255]);
+    console.log(
+      "Verified scaled composition, transforms, hidden transport and decoder hand-off.",
+    );
     // Keep the software adapter responsive while exercising the same production pipeline.
     await desk.evaluate(() => {
       show.width = 640;

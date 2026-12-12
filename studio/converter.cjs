@@ -108,6 +108,14 @@ function converter(register, sources) {
       return;
     }
     if (method === "probe") return probe(source(data));
+    if (method === "stopPreview") {
+      preview?.abort();
+      return;
+    }
+    if (method === "direct") {
+      const file = source(data);
+      return /\.(webm|mp4|m4v|mkv|ogg)$/i.test(file) ? register(file).id : null;
+    }
     if (method === "preview") {
       preview?.abort();
       if (proxies.has(data)) return proxies.get(data);
@@ -127,6 +135,8 @@ function converter(register, sources) {
         cache,
         { format: "stage", width, height, fps: 24, start: 0, end: 0, still: 5 },
         controller.signal,
+        undefined,
+        true,
       );
       controller.signal.throwIfAborted();
       const id = register(temp).id;

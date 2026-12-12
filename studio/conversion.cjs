@@ -1,6 +1,7 @@
 "use strict";
 const path = require("node:path");
 const fs = require("node:fs/promises");
+const os = require("node:os");
 const { spawn } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const formats = {
@@ -24,6 +25,14 @@ function run(name, args, signal, onProgress) {
       signal,
       stdio: ["ignore", "pipe", "pipe"],
     });
+    // Leave CPU headroom for the live desk when exporting or building proxies.
+    if (child.pid > 0 && name === "ffmpeg") {
+      try {
+        os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+      } catch {
+        // Some hosts restrict scheduling or the process may have already exited.
+      }
+    }
     let out = "",
       err = "",
       failure;
@@ -110,7 +119,14 @@ function options(o) {
   return formats[o.format];
 }
 const imageFile = (f) => /\.(png|jpe?g|bmp|webp|tiff?)$/i.test(f);
-async function convert(files, folder, o, signal, progress = () => {}) {
+async function convert(
+  files,
+  folder,
+  o,
+  signal,
+  progress = () => {},
+  preview = false,
+) {
   const [ext, codec, audio] = options(o);
   if (!files.length) throw Error("Add source files.");
   const first = files[0],
@@ -138,6 +154,8 @@ async function convert(files, folder, o, signal, progress = () => {}) {
       "-v",
       "error",
       "-n",
+      "-filter_threads",
+      "2",
       "-progress",
       "pipe:1",
       "-threads",
@@ -169,22 +187,40 @@ async function convert(files, folder, o, signal, progress = () => {}) {
     }
     if (o.start) args.push("-ss", String(o.start));
     if (o.end || still) args.push("-t", String((o.end || duration) - o.start));
-    args.push("-map", "0:v:0", "-c:v", codec, "-threads", "4");
+    const threads = Math.max(
+      1,
+      Math.min(preview ? 2 : 4, os.availableParallelism() - 1),
+    );
+    args.push("-map", "0:v:0", "-c:v", codec, "-threads", String(threads));
     if (o.mute) args.push("-an");
     else args.push("-map", "0:a:0?", "-c:a", audio);
     const filters = [];
     if (o.width)
       filters.push(
-        "scale=" + o.width + ":" + o.height + ":flags=lanczos",
+        "scale=" +
+          o.width +
+          ":" +
+          o.height +
+          (preview ? ":flags=fast_bilinear" : ":flags=lanczos"),
         "setsar=1",
       );
     if (o.fps && !seq) filters.push("fps=" + o.fps);
     if (o.format === "stage")
       args.push(
-        "-lossless",
-        "1",
-        "-cpu-used",
-        "4",
+        ...(preview
+          ? [
+              "-deadline",
+              "realtime",
+              "-cpu-used",
+              "8",
+              "-crf",
+              "32",
+              "-b:v",
+              "0",
+              "-lag-in-frames",
+              "0",
+            ]
+          : ["-lossless", "1", "-cpu-used", "4"]),
         "-row-mt",
         "1",
         "-pix_fmt",

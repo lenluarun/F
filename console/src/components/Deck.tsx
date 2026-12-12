@@ -19,6 +19,11 @@ import {
   keyOf,
 } from "../model";
 import { SpeakerIcon } from "../assets/icons";
+const blendOptions = Object.entries(blends).map(([k, v]) => (
+  <option value={k} key={k}>
+    {v}
+  </option>
+));
 const columns = Array.from({ length: 10 }, (_, i) => i);
 function CellCaption({ clip }: { clip: Clip }) {
   const meta = useInfo(clip);
@@ -133,11 +138,7 @@ function Row({ l, i }: { l: Layer; i: number }) {
               value={l.blend}
               onChange={(e) => change("blend", e.target.value)}
             >
-              {Object.entries(blends).map(([k, v]) => (
-                <option value={k} key={k}>
-                  {v}
-                </option>
-              ))}
+              {blendOptions}
             </select>
             <button
               title="Layer effects"

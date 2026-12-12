@@ -389,8 +389,21 @@
     redo.length = 0;
   }
   track();
-  window.addEventListener("studio-update", track);
+  let queued = false;
+  window.addEventListener("studio-update", () => {
+    if (queued || restoring) return;
+    queued = true;
+    queueMicrotask(() => {
+      if (!queued) return;
+      queued = false;
+      track();
+    });
+  });
   function restore(from, to) {
+    if (queued) {
+      queued = false;
+      track();
+    }
     if (!from.length || rec || savingCapture) return;
     const row = li,
       col = si,

@@ -54,15 +54,25 @@ const fs = require("node:fs/promises"),
     await edit("Tempo BPM value", "131.5");
     assert.equal(await d.evaluate(() => show.bpm), 131.5);
     console.log("Independent master gain, opacity and tempo entry passed");
+    const library = path.join(tmp, "library");
+    await fs.mkdir(library);
+    await fs.copyFile(fixture, path.join(library, "red-tone.webm"));
+    for (let index = 0; index < 210; index++)
+      await fs.copyFile(fixture, path.join(library, "clip" + index + ".webm"));
     await app.evaluate(
       ({ dialog }, folder) =>
         (dialog.showOpenDialog = async () => ({
           canceled: false,
           filePaths: [folder],
         })),
-      path.dirname(fixture),
+      library,
     );
     await d.getByTitle("Open folder", { exact: true }).click();
+    await d.locator(".browserFoot").filter({ hasText: "211 items" }).waitFor();
+    assert.equal(await d.locator(".library .asset").count(), 100);
+    await d.getByText(/Show more · 111 remaining/).click();
+    assert.equal(await d.locator(".library .asset").count(), 200);
+    await d.getByRole("textbox", { name: "Search media" }).fill("red-tone");
     const movie = d
       .locator(".library .asset")
       .filter({ hasText: "red-tone.webm" });
@@ -173,6 +183,10 @@ const fs = require("node:fs/promises"),
     await tool.waitForFunction(
       () => document.querySelector("video").readyState >= 2,
     );
+    await tool
+      .locator("#status")
+      .filter({ hasText: "Playing original" })
+      .waitFor();
     await tool.locator("#run").click();
     await tool.locator(".done").waitFor();
     assert.ok((await fs.stat(path.join(tmp, "red-tone-stage.webm"))).size > 0);

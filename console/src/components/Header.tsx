@@ -280,7 +280,7 @@ export function Header() {
         <b>
           STAGEWORKS <em>STUDIO</em>
         </b>
-        <small>1.3.0</small>
+        <small>1.3.1</small>
       </div>
       <nav>
         {modes.map((m) => (

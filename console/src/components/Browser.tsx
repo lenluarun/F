@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { memo, useMemo, useState, useEffect, useRef } from "react";
 import {
   useDesk,
   tab,
@@ -56,9 +56,16 @@ function FolderRow({
   );
 }
 const report = (e: Error) => host.notice(e.message, true);
-async function readFolder(dir: string, mode = "open") {
+async function readFolder(
+  dir: string,
+  mode = "open",
+  current = () => true,
+  first?: (data: Listing) => void,
+) {
   const data = await host.browse(mode, dir);
-  while (data.rows.length < data.total) {
+  if (current() && data.rows.length < data.total)
+    first?.({ ...data, rows: data.rows.slice() });
+  while (current() && data.rows.length < data.total) {
     const more = await host.browse(mode, dir, data.rows.length);
     if (!more.rows.length) break;
     data.rows.push(...more.rows);
@@ -66,14 +73,14 @@ async function readFolder(dir: string, mode = "open") {
   return data;
 }
 export let dragMedia: Clip | null = null;
-function Card({
+const Card = memo(function Card({
   c,
   selected,
   select,
 }: {
   c: Clip;
   selected: boolean;
-  select: () => void;
+  select: (id: string) => void;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [visible, setVisible] = useState(false);
@@ -97,7 +104,7 @@ function Card({
         e.dataTransfer.setData("text/stageworks-asset", keyOf(c));
       }}
       onDragEnd={() => (dragMedia = null)}
-      onClick={select}
+      onClick={() => select(keyOf(c))}
       onDoubleClick={() => host.assign(c)}
       title="Double-click or drag into a clip slot"
     >
@@ -112,7 +119,7 @@ function Card({
       </span>
     </button>
   );
-}
+});
 export function Browser() {
   const s = useDesk((x) => x.snap),
     active = useDesk((x) => x.browser),
@@ -124,18 +131,34 @@ export function Browser() {
     [grid, layout] = useState(false),
     [help, toggle] = useState(true);
   const version = useRef(0);
+  const [limit, setLimit] = useState(100);
+  useEffect(() => setLimit(100), [directory, filter, q, active]);
   async function navigate(path: string) {
     const token = ++version.current;
+    let opened = false;
+    function display(data: Listing | null) {
+      if (data) update(data);
+      setDirectory(data);
+      if (!opened) {
+        setQ("");
+        setFilter("All");
+        opened = true;
+      }
+    }
     try {
       if (path === "pick")
         path = (await host.browse("pick")) as unknown as string;
       if (path == null) return;
-      const data = path ? await readFolder(path) : null;
+      const data = path
+        ? await readFolder(
+            path,
+            "open",
+            () => token === version.current,
+            display,
+          )
+        : null;
       if (token !== version.current) return;
-      if (data) update(data);
-      setDirectory(data);
-      setQ("");
-      setFilter("All");
+      display(data);
     } catch (e) {
       report(e as Error);
     }
@@ -161,34 +184,53 @@ export function Browser() {
   const items =
     active === "Sources" ? s.presets : (directory?.rows ?? s.assets);
   function render(rows: Listing["rows"]): React.ReactNode {
-    return rows
-      .filter(
-        (c) =>
-          c.name.toLowerCase().includes(q.toLowerCase()) &&
-          ("dir" in c ||
-            active === "Sources" ||
-            filter === "All" ||
-            c.kind ===
-              (
-                { Images: "image", Video: "video", Audio: "audio" } as Record<
-                  string,
-                  string
-                >
-              )[filter]),
-      )
-      .map((c) =>
-        "dir" in c ? (
-          <FolderRow key={c.dir} folder={c} open={navigate} render={render} />
-        ) : (
-          <Card
-            key={keyOf(c)}
-            c={c}
-            selected={picked === keyOf(c)}
-            select={() => pick(keyOf(c))}
-          />
-        ),
-      );
+    const matches = rows.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q.toLowerCase()) &&
+        ("dir" in c ||
+          active === "Sources" ||
+          filter === "All" ||
+          c.kind ===
+            (
+              { Images: "image", Video: "video", Audio: "audio" } as Record<
+                string,
+                string
+              >
+            )[filter]),
+    );
+    return (
+      <>
+        {matches
+          .slice(0, limit)
+          .map((c) =>
+            "dir" in c ? (
+              <FolderRow
+                key={c.dir}
+                folder={c}
+                open={navigate}
+                render={render}
+              />
+            ) : (
+              <Card
+                key={keyOf(c)}
+                c={c}
+                selected={picked === keyOf(c)}
+                select={pick}
+              />
+            ),
+          )}
+        {matches.length > limit && (
+          <button onClick={() => setLimit(limit + 100)}>
+            Show more · {matches.length - limit} remaining
+          </button>
+        )}
+      </>
+    );
   }
+  const listing = useMemo(
+    () => (["Files", "Sources"].includes(active) ? render(items) : null),
+    [items, q, filter, active, picked, limit],
+  );
   return (
     <section className="dockPanel library">
       <Tabs
@@ -298,7 +340,7 @@ export function Browser() {
               "scroll cards" + (grid && active === "Files" ? " tiles" : "")
             }
           >
-            {render(items)}
+            {listing}
           </div>
           <div className="browserFoot">
             {items.length} {items.length === 1 ? "item" : "items"} ·{" "}

@@ -4,6 +4,12 @@ Stageworks is a standalone desktop visual performance mixer from Lenlu Groups. L
 
 **[Read the operator manual](docs/Manual.md)** · Developed by Arunesh for Lenlu Groups. In the app, choose **Help → User manual** for the offline edition.
 
+## Smoother playback in 1.3.1
+
+For simple full-frame layers, the mixer blends smaller sources at the largest input size and scales once to the selected output. Fine edges can look slightly different with nonlinear blends. Transforms, filters and custom mixers use the full program canvas. Video mute keeps the clip clock and audio running. During a fade, Stageworks can hold the previous clip for up to two seconds while the next one loads.
+
+For more headroom, choose **Program** in the workspace monitor settings and set cue volume to zero. This pauses the hidden preview decoder. The program resolution and recording settings stay unchanged. In large folders, search covers the whole listing once loaded. Use **Show more** to display the next 100 entries.
+
 ## Stageworks 1.3 suite
 
 The Windows x64 installer adds **Stageworks** and **Stageworks Converter** to the Lenlu Groups Start menu. Use **Stageworks → Video converter** for batch jobs and previews. See the [converter guide](docs/Converter.md) for formats, lossless settings and limitations.
@@ -25,7 +31,7 @@ The Windows x64 installer adds **Stageworks** and **Stageworks Converter** to th
 
 ## Install on Windows
 
-Use **Lenlu-Stageworks-Setup-1.3.0-x64.exe** from the Windows x64 artifact on the [builds page](https://github.com/lenluarun/stageworks/actions/workflows/windows.yml). Run the installer, then open **Lenlu Groups → Stageworks** in Start. The installer includes the application, media runtime, demo sources and this guide. It installs under your Windows account and runs offline. The distribution is unsigned.
+Use **Lenlu-Stageworks-Setup-1.3.1-x64.exe** from the Windows x64 artifact on the [builds page](https://github.com/lenluarun/stageworks/actions/workflows/windows.yml). Run the installer, then open **Lenlu Groups → Stageworks** in Start. The installer includes the application, media runtime, demo sources and this guide. It installs under your Windows account and runs offline. The distribution is unsigned.
 
 For portable use, extract the entire Windows x64 ZIP and open **Stageworks.exe** inside the extracted folder. Keep its DLLs and resources alongside the executable. The target platform is 64-bit Windows 10 (build 19041 or later) and Windows 11. On a show computer, try your clips and displays at the intended resolution before going live.
 

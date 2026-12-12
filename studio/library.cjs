@@ -12,6 +12,9 @@ module.exports = function library(
   open,
 ) {
   const folders = new Set();
+  const names = new Intl.Collator(undefined, { numeric: true });
+  // Retain only incomplete listings. A fresh open always rescans the folder.
+  const pages = new Map();
   function allow(dir) {
     if (
       typeof dir !== "string" ||
@@ -76,18 +79,28 @@ module.exports = function library(
     if (action !== "expand" && !offset)
       await fs.writeFile(preferences, JSON.stringify(data));
     if (action === "favorite") return data;
-    const entries = (await fs.readdir(dir, { withFileTypes: true }))
-      .filter(
-        (e) =>
-          e.isDirectory() ||
-          (e.isFile() &&
-            Object.hasOwn(types, path.extname(e.name).slice(1).toLowerCase())),
-      )
-      .sort(
-        (a, b) =>
-          Number(b.isDirectory()) - Number(a.isDirectory()) ||
-          a.name.localeCompare(b.name, undefined, { numeric: true }),
-      );
+    const entries =
+      (offset && pages.get(dir)) ||
+      (await fs.readdir(dir, { withFileTypes: true }))
+        .filter(
+          (e) =>
+            e.isDirectory() ||
+            (e.isFile() &&
+              Object.hasOwn(
+                types,
+                path.extname(e.name).slice(1).toLowerCase(),
+              )),
+        )
+        .sort(
+          (a, b) =>
+            Number(b.isDirectory()) - Number(a.isDirectory()) ||
+            names.compare(a.name, b.name),
+        );
+    pages.delete(dir);
+    if (offset + 100 < entries.length) {
+      if (pages.size >= 4) pages.delete(pages.keys().next().value);
+      pages.set(dir, entries);
+    }
     const rows = await Promise.all(
       entries.slice(offset, offset + 100).map(async (e) => {
         const file = path.join(dir, e.name);

@@ -82,7 +82,6 @@ export type Snap = {
   output: boolean;
   cueVolume: number;
   learn?: string;
-  thumbs: Record<string, string>;
   assets: Clip[];
   presets: Clip[];
   selected: Clip | null;
@@ -95,7 +94,13 @@ type Track = {
 type Runtime = {
   gpu: unknown;
   gpuError?: string;
-  monitor?: { fps: number; quality: number; fit: string; monitor: string };
+  monitor?: {
+    off?: number[];
+    fps: number;
+    quality: number;
+    fit: string;
+    monitor: string;
+  };
   configureGPU?: (mode: string, codec: boolean) => Promise<void>;
   openFrames?: (url: string) => unknown;
   frames?: number;

@@ -89,11 +89,22 @@ let jobs = [],
   selected,
   busy = false,
   stop = false;
+function updateRow(j) {
+  j.row.classList.toggle("selected", selected === j);
+  j.stateLabel.textContent = j.error || j.state;
+  j.stateLabel.className = j.state;
+  j.action.textContent = j.output ? "Reveal" : "×";
+  j.action.disabled = j.state === "running";
+}
 function draw() {
   $("counter").textContent =
     jobs.length + (jobs.length === 1 ? " job" : " jobs");
   $("queue").replaceChildren(
     ...jobs.map((j) => {
+      if (j.row) {
+        updateRow(j);
+        return j.row;
+      }
       const row = document.createElement("div"),
         name = document.createElement("span"),
         state = document.createElement("small"),
@@ -101,10 +112,8 @@ function draw() {
       row.className = "job" + (selected === j ? " selected" : "");
       row.onclick = () => select(j);
       name.textContent = j.name;
-      state.textContent = j.error || j.state;
-      state.className = j.state;
-      action.textContent = j.output ? "Reveal" : "×";
-      action.disabled = j.state === "running";
+      Object.assign(j, { row, stateLabel: state, action });
+      updateRow(j);
       action.onclick = (e) => {
         e.stopPropagation();
         if (j.output) return tool.call("reveal", j.output);
@@ -117,9 +126,14 @@ function draw() {
     }),
   );
 }
+let previewId = 0;
 async function select(j) {
+  ++previewId;
+  void tool.call("stopPreview");
+  const previous = selected;
   selected = j;
-  draw();
+  if (previous?.row) updateRow(previous);
+  if (j?.row) updateRow(j);
   video.pause();
   video.removeAttribute("src");
   video.load();
@@ -144,13 +158,36 @@ async function select(j) {
 }
 on("preview", async () => {
   const j = selected;
-  statusLine("Preparing a temporary playback copy…");
-  const id = await tool.call("preview", j.ids[0]);
-  if (selected !== j) return;
-  video.src = "stage-media://" + id + "/";
-  $("empty").hidden = true;
-  await video.play();
-  statusLine("Playing preview · 640 px maximum");
+  const request = ++previewId;
+  $("preview").disabled = true;
+  const play = async (id) => {
+    video.src = "stage-media://" + id + "/";
+    $("empty").hidden = true;
+    await video.play();
+  };
+  try {
+    const direct = await tool.call("direct", j.ids[0]);
+    if (request !== previewId) return;
+    if (direct) {
+      try {
+        await play(direct);
+        if (request === previewId) statusLine("Playing original");
+        return;
+      } catch {
+        if (request !== previewId) return;
+        // Chromium could not decode the original. Use the FFmpeg preview.
+      }
+    }
+    statusLine("Preparing a temporary playback copy…");
+    const id = await tool.call("preview", j.ids[0]);
+    if (request !== previewId) return;
+    await play(id);
+    if (request === previewId) statusLine("Playing preview · 640 px maximum");
+  } catch (e) {
+    if (request === previewId) statusLine(e.message);
+  } finally {
+    if (request === previewId) $("preview").disabled = false;
+  }
 });
 function add(items, seq = false) {
   if (!items.length) return;
@@ -238,7 +275,7 @@ on("run", async () => {
     if (stop) break;
     if (!jobs.includes(j) || j.state !== "waiting") continue;
     j.state = "running";
-    draw();
+    updateRow(j);
     statusLine(j.name);
     document.querySelector("progress").value = 0;
     try {
@@ -251,7 +288,7 @@ on("run", async () => {
       j.state = "failed";
       j.error = e.message;
     }
-    draw();
+    updateRow(j);
   }
   busy = false;
   $("run").disabled = $("folder").disabled = $("reset").disabled = false;
