@@ -5,13 +5,16 @@ let artMode = "off",
 function lightingForm() {
   const mode = $("artMode").value;
   $("bindLabel").hidden = mode !== "input";
-  $("targetLabel").hidden = $("countLabel").hidden = mode !== "output";
+  $("patch").hidden =
+    $("targetLabel").hidden =
+    $("countLabel").hidden =
+      mode !== "output";
   $("universe").disabled = mode === "off";
   $("artHint").textContent =
     mode === "input"
       ? "Channel 1 sets master, 2 crossfades, 3 enables blackout at 128, and 4 cues columns with values 1–10. Channels 5–12 fade layers from bottom to top."
       : mode === "output"
-        ? "Samples the middle row of the program left to right. Each pixel uses three consecutive channels (RGB)."
+        ? "Samples pixel centers. Patching continues in consecutive universes with whole pixels. Use a dedicated unicast network for large arrays."
         : "Choose input for a lighting console or output for an RGB fixture.";
 }
 act("lighting", async () => {
@@ -45,7 +48,28 @@ act("applyArt", async () => {
   stopSampling();
   $("applyArt").disabled = true;
   try {
-    await stage.lighting({ mode, count, universe, host });
+    const order = $("colorOrder").value,
+      channels = order.length;
+    const columns = $("fixtureCols").valueAsNumber || count,
+      delay = $("artDelay").valueAsNumber;
+    if (
+      mode === "output" &&
+      (!Number.isInteger(columns) ||
+        columns < 1 ||
+        columns > count ||
+        !Number.isInteger(delay) ||
+        delay < 0 ||
+        delay > 250)
+    )
+      throw Error("Check the grid columns and delay.");
+    await stage.lighting({
+      mode,
+      count,
+      universe,
+      host,
+      channels,
+      sync: $("artSync").checked,
+    });
     artMode = mode;
     $("artStatus").textContent =
       mode === "off"
@@ -56,38 +80,64 @@ act("applyArt", async () => {
           universe;
     if (mode === "output") {
       const strip = el("canvas");
-      strip.width = count;
-      strip.height = 1;
+      strip.width = columns;
+      strip.height = Math.ceil(count / columns);
+      const frames = [];
+      $("artStatus").textContent +=
+        " – " + (universe + Math.ceil(count / Math.floor(512 / channels)) - 1);
       const ctx = strip.getContext("2d", { willReadFrequently: true });
       let sending = false;
-      artTimer = setInterval(async () => {
-        if (sending) return;
-        sending = true;
-        try {
-          const src = $("program");
-          ctx.drawImage(
-            src,
-            0,
-            Math.floor(src.height / 2),
-            src.width,
-            1,
-            0,
-            0,
-            count,
-            1,
-          );
-          const rgba = ctx.getImageData(0, 0, count, 1).data,
-            rgb = new Uint8Array(count * 3);
-          for (let i = 0; i < count; i++)
-            rgb.set(rgba.subarray(i * 4, i * 4 + 3), i * 3);
-          await stage.pixels(rgb);
-        } catch (e) {
-          stopSampling();
-          $("artStatus").textContent = e.message;
-        } finally {
-          sending = false;
-        }
-      }, 50);
+      artTimer = setInterval(
+        async () => {
+          if (sending) return;
+          sending = true;
+          try {
+            const src = $("program");
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(src, 0, 0, columns, strip.height);
+            const rgba = ctx.getImageData(0, 0, columns, strip.height).data;
+            const pixels = new Uint8ClampedArray(count * channels);
+            const gain = Number($("artGain").value),
+              contrast = Number($("artContrast").value);
+            for (let i = 0; i < count; i++) {
+              const row = Math.floor(i / columns),
+                length = Math.min(columns, count - row * columns);
+              const index =
+                $("snake").checked && row % 2
+                  ? row * columns + length - 1 - (i % columns)
+                  : i;
+              const offset =
+                ($("artFlip").checked ? count - 1 - i : i) * channels;
+              const [r, g, b] = [0, 1, 2].map((k) =>
+                Math.max(
+                  0,
+                  ((rgba[index * 4 + k] - 128) * contrast + 128) * gain,
+                ),
+              );
+              const white = channels === 4 ? Math.min(r, g, b) : 0;
+              const values = {
+                R: r - white,
+                G: g - white,
+                B: b - white,
+                W: white,
+              };
+              for (let k = 0; k < channels; k++)
+                pixels[offset + k] = values[order[k]];
+            }
+            const now = performance.now();
+            frames.push({ time: now + delay, pixels });
+            let due;
+            while (frames.length && frames[0].time <= now) due = frames.shift();
+            if (due) await stage.pixels(new Uint8Array(due.pixels.buffer));
+          } catch (e) {
+            stopSampling();
+            $("artStatus").textContent = e.message;
+          } finally {
+            sending = false;
+          }
+        },
+        1000 / Number($("artRate").value),
+      );
     }
   } catch (e) {
     $("artStatus").textContent = e.message;

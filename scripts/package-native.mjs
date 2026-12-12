@@ -14,7 +14,10 @@ const [dir] = await packager({
   name: "Stageworks",
   appBundleId: "com.lenlugroups.stageworks",
   appVersion: version,
-  extendInfo: { NSCameraUsageDescription: "Use a selected camera as a live video source.", NSMicrophoneUsageDescription: "Analyze sound for audio-reactive effects." },
+  extendInfo: {
+    NSCameraUsageDescription: "Use a selected camera as a live video source.",
+    NSMicrophoneUsageDescription: "Analyze sound for audio-reactive effects.",
+  },
   platform,
   arch,
   electronVersion: "45.7.0",
@@ -30,7 +33,16 @@ if (platform === "darwin") {
   execFileSync("codesign", ["--force", "--deep", "--sign", "-", bundle], {
     stdio: "inherit",
   });
-  execFileSync("hdiutil", ["create", "-format", "UDZO", "-srcfolder", bundle, "-volname", "Stageworks", "dist/Lenlu-Stageworks-" + version + "-macOS-" + arch + ".dmg"]);
+  execFileSync("hdiutil", [
+    "create",
+    "-format",
+    "UDZO",
+    "-srcfolder",
+    bundle,
+    "-volname",
+    "Stageworks",
+    "dist/Lenlu-Stageworks-" + version + "-macOS-" + arch + ".dmg",
+  ]);
   execFileSync("ditto", [
     "-c",
     "-k",

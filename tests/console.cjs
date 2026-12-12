@@ -17,6 +17,8 @@ const assert = require("node:assert/strict"),
     );
   if (!process.env.STUDIO_SOFTWARE_GPU && process.platform === "linux")
     args.push("--disable-gpu");
+  if (process.env.TEST_GL)
+    args.push("--enable-unsafe-swiftshader", "--use-angle=swiftshader");
   const app = await _electron.launch({
     executablePath: process.argv[2],
     args,
@@ -78,14 +80,12 @@ const assert = require("node:assert/strict"),
     );
     await part.getByRole("textbox", { name: "Search media" }).fill("phase");
     assert.equal(await part.locator(".asset").count(), 1);
-    await part
-      .locator(".asset")
-      .dragTo(
-        part.getByRole("button", {
-          name: "Layer 4, column 10, empty",
-          exact: true,
-        }),
-      );
+    await part.locator(".asset").dragTo(
+      part.getByRole("button", {
+        name: "Layer 4, column 10, empty",
+        exact: true,
+      }),
+    );
     await desk.waitForFunction(
       () =>
         show.layers[3].active === 9 &&
@@ -187,6 +187,38 @@ const assert = require("node:assert/strict"),
       console.log(
         "WGSL alpha, add, multiply, screen and overlay pixel values verified.",
       );
+    }
+    await part.getByRole("button", { name: "Stageworks", exact: true }).click();
+    await part
+      .getByText("Performance tools and notes…", { exact: true })
+      .click();
+    await desk.locator("#tools textarea").fill("Blackout after chorus");
+    await desk.getByRole("button", { name: "Done", exact: true }).click();
+    assert.ok(
+      await desk.evaluate(() => {
+        const restored = normalize(JSON.parse(JSON.stringify(show)));
+        return (
+          restored.notes === "Blackout after chorus" && validKeys(restored.keys)
+        );
+      }),
+    );
+    if (process.env.TEST_GL) {
+      const pixel = await desk.evaluate(() => {
+        const c = document.createElement("canvas");
+        c.width = 64;
+        c.height = 64;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "rgb(10, 20, 30)";
+        ctx.fillRect(0, 0, 64, 64);
+        const pass = shaderPass();
+        pass(ctx, { look: "Invert", amount: 1 }, 0);
+        const data = Array.from(ctx.getImageData(30, 30, 1, 1).data);
+        for (const look of looks.slice(1))
+          pass(ctx, { look, amount: 0.5 }, 100);
+        return data;
+      });
+      assert.deepEqual(pixel, [245, 235, 225, 255]);
+      console.log("GLSL effects compiled and invert pixel verified.");
     }
     assert.deepEqual(faults, []);
     // Verify row-by-row remapping across two banks of a 1.0 show.

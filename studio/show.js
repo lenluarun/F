@@ -22,6 +22,8 @@ const BLENDS = [
   "multiply",
   "overlay",
   "difference",
+  "color-dodge",
+  "color-burn",
 ];
 const PRESETS = [
   "Helix",
@@ -33,6 +35,7 @@ const PRESETS = [
   "Timecode",
   "Starfield",
   "Chromatic rings",
+  ...patterns.keys(),
 ];
 const mapping = () => [
   [0, 0],
@@ -45,6 +48,9 @@ function baseLayer(n, banks = 1) {
     name: "Layer " + n,
     clips: Array(COLUMNS * banks).fill(null),
     active: -1,
+    group: 0,
+    effect: { look: "Off", amount: 1 },
+    mod: { wave: "Off", target: "opacity", depth: 0.5, beats: 4 },
     side: "Thru",
     solo: false,
     videoMute: false,
@@ -125,7 +131,10 @@ function sanitizeClip(c) {
   const n = normalizeClip(c);
   if (!n) return null;
   const p = c.params || {};
-  n.params = {};
+  n.params = readLook(p);
+  if (["Forward", "Reverse", "Ping pong", "Random"].includes(p.direction))
+    n.params.direction = p.direction;
+  n.params.sync = bounded(p.sync, 0, 256, 0);
   for (const [k, lo, hi, def] of [
     ["panX", -1, 1, 0],
     ["panY", -1, 1, 0],
@@ -180,6 +189,24 @@ function normalize(input) {
   out.bank = Number.isInteger(input.bank)
     ? bounded(input.bank, 0, out.banks.length - 1, 0)
     : 0;
+  out.keys = validKeys(input.keys) ? input.keys : "1234567890";
+  const m = input.map || {};
+  out.map = {
+    overlay: ["Test card", "8 × 8 grid"].includes(m.overlay)
+      ? m.overlay
+      : "Off",
+    mask: ["Circle", "Triangle", "Heart", "Square"].includes(m.mask)
+      ? m.mask
+      : "Off",
+    left: bounded(m.left, 0, 0.5, 0),
+    right: bounded(m.right, 0, 0.5, 0),
+  };
+  out.notes = String(input.notes ?? "").slice(0, 16000);
+  out.effect = readLook(input.effect);
+  out.groups = Array.from({ length: 4 }, (_, i) => ({
+    ...readLook(input.groups?.[i]),
+    opacity: bounded(input.groups?.[i]?.opacity, 0, 1, 1),
+  }));
   out.cross = bounded(input.cross, 0, 1, 0.5);
   out.layers = input.layers.map((l, i) => {
     const n = baseLayer(i + 1, out.banks.length);
@@ -208,6 +235,15 @@ function normalize(input) {
         : -1;
     for (const [k, [min, max, def]] of Object.entries(FX))
       n[k] = bounded(l[k], min, max, def);
+    n.group = Number.isInteger(l.group) ? bounded(l.group, 0, 4, 0) : 0;
+    n.effect = readLook(l.effect);
+    const mod = l.mod || {};
+    n.mod = {
+      wave: waves.includes(mod.wave) ? mod.wave : "Off",
+      target: Object.hasOwn(FX, mod.target) ? mod.target : "opacity",
+      depth: bounded(mod.depth, 0, 1, 0.5),
+      beats: bounded(mod.beats, 0.125, 64, 4),
+    };
     n.controls = Object.fromEntries(
       Object.entries(l.controls || {}).filter(
         ([k, v]) =>

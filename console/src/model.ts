@@ -180,6 +180,8 @@ export const blends = {
   screen: "Screen",
   overlay: "Overlay",
   difference: "Difference",
+  "color-dodge": "Color dodge",
+  "color-burn": "Color burn",
 };
 export const keyOf = (c: Clip) => c.id || c.kind + "/" + c.name;
 export const tc = (sec: number) => {

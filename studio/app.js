@@ -936,9 +936,9 @@ document.addEventListener("keydown", (e) => {
     ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)
   )
     return;
-  if (/^[0-9]$/.test(e.key)) {
+  if (e.key.length === 1 && show.keys.includes(e.key.toLowerCase())) {
     e.preventDefault();
-    launchColumn((Number(e.key) + 9) % 10);
+    launchColumn(show.keys.indexOf(e.key.toLowerCase()));
   }
   if (e.key.toLowerCase() === "b") {
     e.preventDefault();

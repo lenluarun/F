@@ -7,6 +7,7 @@
 #include <QPainter>
 #include <QScreen>
 #include <QTimer>
+#include <QVideoFrame>
 #include <QVideoSink>
 #include <QWindow>
 

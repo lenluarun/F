@@ -298,13 +298,70 @@
           >Destination IPv4<input id="targetIP" placeholder="192.168.1.50"
         /></label>
         <label id="countLabel"
-          >RGB pixel count<input
+          >Pixel count<input
             type="number"
             id="pixels"
             min="1"
-            max="170"
-            value="16"
+            max="4096"
+            value="1"
         /></label>
+        <div id="patch">
+          <label
+            >Pixel layout<select id="colorOrder">
+              <option>RGB</option>
+              <option>GRB</option>
+              <option>BRG</option>
+              <option>RGBW</option>
+            </select></label
+          >
+          <label
+            >Columns · 0 for strip<input
+              type="number"
+              id="fixtureCols"
+              min="0"
+              max="4096"
+              value="0"
+          /></label>
+          <label
+            >Output rate<select id="artRate">
+              <option>20</option>
+              <option>25</option>
+              <option>30</option>
+              <option>40</option>
+            </select></label
+          >
+          <label
+            >Brightness<input
+              id="artGain"
+              type="range"
+              min="0"
+              max="2"
+              step=".01"
+              value="1"
+          /></label>
+          <label
+            >Contrast<input
+              id="artContrast"
+              type="range"
+              min="0"
+              max="2"
+              step=".01"
+              value="1"
+          /></label>
+          <label>Flip output<input type="checkbox" id="artFlip" /></label>
+          <label>Serpentine rows<input type="checkbox" id="snake" /></label>
+          <label
+            >ArtSync after each frame<input type="checkbox" id="artSync"
+          /></label>
+          <label
+            >Output delay (ms)<input
+              type="number"
+              id="artDelay"
+              min="0"
+              max="250"
+              value="40"
+          /></label>
+        </div>
         <p id="artHint"></p>
         <button id="applyArt">Apply</button
         ><span id="artStatus" role="status">Off</span>
@@ -348,11 +405,14 @@
         <p>MIDI notes 36–45 launch columns. CC 7 adjusts master level.</p>
       </div>
     </dialog>
+    <script src="patterns.js"></script>
     <script src="show.js"></script>
     <script src="engine.js"></script>
+    <script src="performance.js"></script>
     <script src="app.js"></script>
     <script src="inputs.js"></script>
     <script src="lighting.js"></script>
+    <script src="tools.js"></script>
     <script src="console-host.js"></script>
     <script src="desk/console.js"></script>
   </body>

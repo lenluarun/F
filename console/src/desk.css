@@ -415,7 +415,8 @@ nav,
   overflow: hidden;
   white-space: nowrap;
   background: linear-gradient(transparent, #05070bea);
-  padding: 10px 4px 2px;
+  padding: 1px 4px 2px;
+  cursor: zoom-in;
 }
 .cell.playing {
   border: 2px solid var(--cyan);

@@ -15,7 +15,7 @@ function CellCaption({ clip }: { clip: Clip }) {
   const meta = useInfo(clip);
   const t = meta.duration;
   return (
-    <span>
+    <span className="clipTitle">
       {t
         ? String(Math.floor(t / 60)).padStart(2, "0") +
           ":" +
@@ -144,7 +144,15 @@ function Row({ l, i }: { l: Layer; i: number }) {
                 l.name + ", column " + (col + 1) + ", " + (c?.name || "empty")
               }
               title={(c?.name || "Empty slot") + " · Shift-click to inspect"}
-              onClick={(e) => host.choose(i, col, !!c && !e.shiftKey)}
+              onClick={(e) =>
+                host.choose(
+                  i,
+                  col,
+                  !!c &&
+                    !e.shiftKey &&
+                    !(e.target as Element).closest(".clipTitle"),
+                )
+              }
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => drop(e, col)}
             >

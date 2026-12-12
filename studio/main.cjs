@@ -42,6 +42,7 @@ let desk,
   dirty = false,
   capturePending = false,
   quitting = false,
+  audioInputs = false,
   videoInputs = false;
 const deskURL = pathToFileURL(path.join(__dirname, "index.html")).href;
 const stageURL = pathToFileURL(path.join(__dirname, "output.html")).href;
@@ -229,16 +230,18 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((wc, p, cb, details) => {
     const camera =
       p === "media" &&
-      videoInputs &&
       details.mediaTypes?.length &&
-      details.mediaTypes.every((t) => t === "video");
+      details.mediaTypes.every(
+        (t) => (t === "video" && videoInputs) || (t === "audio" && audioInputs),
+      );
     cb(wc === desk?.webContents && (p === "midi" || !!camera));
   });
   session.defaultSession.setPermissionCheckHandler(
     (wc, p, origin, details) =>
       wc === desk?.webContents &&
       (p === "midi" ||
-        (p === "media" && videoInputs && details.mediaType !== "audio")),
+        (p === "media" &&
+          (details.mediaType === "audio" ? audioInputs : videoInputs))),
   );
   desk = new BrowserWindow({
     title: "Lenlu Stageworks",
@@ -299,7 +302,12 @@ app.whenReady().then(() => {
       desk?.webContents.send("output-closed");
     });
     w.webContents.on("before-input-event", (e, key) => {
-      if (key.type === "keyDown" && key.key === "Escape") w.close();
+      if (
+        key.type === "keyDown" &&
+        (key.key === "Escape" ||
+          (key.control && key.shift && key.code === "KeyD"))
+      )
+        w.close();
     });
   });
   trusted("pick", async () => {
@@ -401,10 +409,22 @@ app.whenReady().then(() => {
       output.setFullScreen(true);
     }
   });
+  trusted("audioInput", (value) => (audioInputs = value === true));
   trusted("camera", (value) => {
     videoInputs = value === true;
     return videoInputs;
   });
+  let control;
+  trusted("control", async (enabled) => {
+    control?.close();
+    control = null;
+    if (!enabled) return null;
+    control = await require("./control.cjs").listen((command) =>
+      desk?.webContents.send("stage-command", command),
+    );
+    return { token: control.token, port: control.port };
+  });
+  trusted("controlState", (data) => control?.update(data));
   trusted("samples", async () => {
     const dir = path.join(__dirname, "samples");
     return (await fsp.readdir(dir))
@@ -448,6 +468,7 @@ app.whenReady().then(() => {
     output?.close();
   });
   desk.on("closed", () => {
+    control?.close();
     desk = null;
     lighting.close();
     stopOSC();

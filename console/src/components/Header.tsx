@@ -3,6 +3,7 @@ import { host, tab, useDesk } from "../model";
 import { BrandPrismIcon } from "../assets/icons";
 const menus: Record<string, Record<string, () => void>> = {
   Stageworks: {
+    "Performance tools and notes…": () => host.command("performanceTools"),
     "Save show": () => host.command("save"),
     "Open show…": () => host.command("open"),
     "Classic desk": host.classic,
@@ -18,6 +19,7 @@ const menus: Record<string, Record<string, () => void>> = {
     "Remove deck…": () => host.command("removeBank"),
   },
   Group: {
+    "Group effects and opacity…": () => host.command("performanceTools"),
     "Route layer to A": () => host.changeLayer(host.snapshot().li, "side", "A"),
     "Route layer to B": () => host.changeLayer(host.snapshot().li, "side", "B"),
     "Bypass crossfader": () =>
@@ -34,6 +36,7 @@ const menus: Record<string, Record<string, () => void>> = {
     "Next column": () => host.transport("next"),
   },
   Clip: {
+    "Playback, shaders and modulation…": () => host.command("performanceTools"),
     "Import into slot…": () => host.command("import"),
     "Preview and trim…": () => host.command("previewClip"),
     "Live input…": () => host.command("liveInput"),
@@ -196,6 +199,9 @@ export function Header() {
       </nav>
       <aside className="stats">
         <b>{tele.fps} FPS</b>
+        <span className="optional">
+          MASTER {Math.round(snap.show.master * 100)}%
+        </span>
         <span>CPU {tele.cpu}</span>
         <span title="Active program compositor">{tele.engine}</span>
         <span className="optional">GPU {tele.gpu}</span>

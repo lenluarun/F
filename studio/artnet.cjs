@@ -49,12 +49,17 @@ class Lighting {
         config.host.endsWith(".255"))
     )
       throw Error("Enter the unicast IPv4 address of the receiving device.");
+    const channels = config.channels ?? 3;
     if (
-      !Number.isInteger(config.count) ||
-      config.count < 1 ||
-      config.count > 170
+      config.mode === "output" &&
+      (![3, 4].includes(channels) ||
+        config.universe + Math.ceil(config.count / Math.floor(512 / channels)) >
+          32768 ||
+        !Number.isInteger(config.count) ||
+        config.count < 1 ||
+        config.count > 4096)
     )
-      throw Error("Choose between 1 and 170 RGB pixels.");
+      throw Error("Check the pixel count and universe range.");
     const sock = dgram.createSocket("udp4");
     this.socket = sock;
     this.sequence = 0;
@@ -96,23 +101,31 @@ class Lighting {
     }
   }
   pixels(rgb) {
-    if (
-      this.mode !== "output" ||
-      !(rgb instanceof Uint8Array) ||
-      rgb.length !== this.config.count * 3
-    )
-      return;
-    const size = rgb.length + (rgb.length % 2),
-      packet = Buffer.alloc(18 + size);
-    magic.copy(packet);
-    packet.writeUInt16LE(0x5000, 8);
-    packet.writeUInt16BE(14, 10);
+    if (this.mode !== "output" || !(rgb instanceof Uint8Array)) return;
+    const { count, channels = 3, host, universe, sync } = this.config;
+    if (rgb.length !== count * channels) return;
     this.sequence = (this.sequence % 255) + 1;
-    packet[12] = this.sequence;
-    packet.writeUInt16LE(this.config.universe, 14);
-    packet.writeUInt16BE(size, 16);
-    packet.set(rgb, 18);
-    this.socket.send(packet, port, this.config.host);
+    const stride = Math.floor(512 / channels) * channels;
+    for (let start = 0; start < rgb.length; start += stride) {
+      const chunk = rgb.subarray(start, start + stride),
+        size = chunk.length + (chunk.length % 2);
+      const packet = Buffer.alloc(18 + size);
+      magic.copy(packet);
+      packet.writeUInt16LE(0x5000, 8);
+      packet.writeUInt16BE(14, 10);
+      packet[12] = this.sequence;
+      packet.writeUInt16LE(universe + start / stride, 14);
+      packet.writeUInt16BE(size, 16);
+      packet.set(chunk, 18);
+      this.socket.send(packet, port, host);
+    }
+    if (sync) {
+      const packet = Buffer.alloc(14);
+      magic.copy(packet);
+      packet.writeUInt16LE(0x5200, 8);
+      packet.writeUInt16BE(14, 10);
+      this.socket.send(packet, port, host);
+    }
   }
 }
 module.exports = { Lighting, localInterfaces };

@@ -5,7 +5,8 @@ function drawPreset(ctx, name, w, h, t) {
   ctx.scale(w / 640, h / 360);
   ctx.fillStyle = "#070713";
   ctx.fillRect(0, 0, 640, 360);
-  if (name === "Timecode") {
+  if (patterns.has(name)) drawPattern(ctx, patterns.get(name), t);
+  else if (name === "Timecode") {
     const left = 3599 - Math.floor(t % 3600),
       label =
         String(Math.floor(left / 60)).padStart(2, "0") +
@@ -383,35 +384,79 @@ class Mixer {
         1,
       ),
       loop = p.loop ?? l.loop;
-    if (!paused) source.phase += dt * speed;
+    const rate =
+      p.sync && Number.isFinite(source.el?.duration)
+        ? bounded(
+            (source.el.duration * this.bpm) / (60 * p.sync),
+            0.0625,
+            16,
+            1,
+          )
+        : speed;
+    if (!paused) source.phase += dt * rate;
     const el = source.el;
     if (el instanceof HTMLMediaElement && source.clip.kind !== "camera") {
       const start = source.clip.inPoint || 0,
         end = source.clip.outPoint;
-      el.loop = loop && !start && !end;
-      if (
-        !paused &&
-        Number.isFinite(el.duration) &&
-        (start || end) &&
-        !el.seeking
-      ) {
-        const limit = Math.min(end ?? el.duration, el.duration);
-        if (el.currentTime >= limit || el.ended) {
-          if (loop && start < limit) {
-            el.currentTime = start;
-            if (el.paused)
-              el.play().catch((e) => {
-                if (!source.closed) this.report(e.message, true);
-              });
-          } else if (!el.paused) {
-            el.pause();
-            el.currentTime = limit;
+      const manual =
+        source.clip.kind === "video" &&
+        p.direction &&
+        p.direction !== "Forward" &&
+        Number.isFinite(el.duration);
+      if (manual) {
+        const length = Math.max(
+          0.01,
+          Math.min(end ?? el.duration, el.duration) - start,
+        );
+        if (!el.paused) el.pause();
+        const pos = loop ? source.phase : Math.min(length, source.phase);
+        const u = pos / length,
+          frac = u % 1;
+        let offset =
+          p.direction === "Reverse"
+            ? loop
+              ? 1 - frac
+              : 1 - u
+            : 1 - Math.abs(1 - (u % 2));
+        if (p.direction === "Random") {
+          const step = Math.floor((pos * this.bpm) / 60);
+          if (step !== source.step) {
+            source.step = step;
+            source.random = Math.random();
           }
-        } else if (el.currentTime < start && start < limit) {
-          el.currentTime = start;
+          offset = source.random;
         }
+        const at = start + offset * length;
+        if (!el.seeking && Math.abs(el.currentTime - at) > 0.012)
+          el.currentTime = at;
+      } else {
+        if (source.manual && !paused) el.play().catch(() => {});
+        el.loop = loop && !start && !end;
+        if (
+          !paused &&
+          Number.isFinite(el.duration) &&
+          (start || end) &&
+          !el.seeking
+        ) {
+          const limit = Math.min(end ?? el.duration, el.duration);
+          if (el.currentTime >= limit || el.ended) {
+            if (loop && start < limit) {
+              el.currentTime = start;
+              if (el.paused)
+                el.play().catch((e) => {
+                  if (!source.closed) this.report(e.message, true);
+                });
+            } else if (!el.paused) {
+              el.pause();
+              el.currentTime = limit;
+            }
+          } else if (el.currentTime < start && start < limit) {
+            el.currentTime = start;
+          }
+        }
+        if (el.playbackRate !== rate) el.playbackRate = rate;
       }
-      if (el.playbackRate !== speed) el.playbackRate = speed;
+      source.manual = manual;
       source.gain.gain.setTargetAtTime(
         l.muted ? 0 : l.volume * gain,
         this.ac.currentTime,
@@ -451,6 +496,7 @@ class Mixer {
       this.buffer.height = h;
     }
     const ctx = this.ctx;
+    this.bpm = show.bpm;
     this.showSpeed = show.speed;
     if (this.pan)
       this.pan.pan.setTargetAtTime(show.pan, this.ac.currentTime, 0.02);
@@ -460,7 +506,14 @@ class Mixer {
       !show.layers.some(
         (l) =>
           l.active >= 0 &&
-          (l.hue ||
+          (l.mod.wave !== "Off" ||
+            l.group ||
+            l.effect.look !== "Off" ||
+            (l.clips[l.active]?.params?.look &&
+              l.clips[l.active].params.look !== "Off") ||
+            l.blend.startsWith("color-") ||
+            l.clips[l.active]?.params?.blend?.startsWith("color-") ||
+            l.hue ||
             l.saturation !== 1 ||
             l.brightness !== 1 ||
             l.contrast !== 1 ||
@@ -483,8 +536,10 @@ class Mixer {
         this.ac.currentTime,
         0.015,
       );
-    for (const l of show.layers) {
-      const tr = this.tracks.get(l);
+    for (const original of show.layers) {
+      const tr = this.tracks.get(original);
+      const l = modulate(original, clock, show, this);
+      const group = show.groups[l.group - 1];
       if (!tr) continue;
       const hidden = l.bypass || (solo && !l.solo);
       const weight = hidden
@@ -538,7 +593,10 @@ class Mixer {
         continue;
       }
       ctx.save();
-      ctx.globalAlpha = l.opacity * weight;
+      applyLook(sc, p, clock);
+      applyLook(sc, l.effect, clock);
+      applyLook(sc, group, clock);
+      ctx.globalAlpha = l.opacity * weight * (group?.opacity ?? 1);
       ctx.globalCompositeOperation = blend;
       if (
         l.hue ||
@@ -570,6 +628,8 @@ class Mixer {
       this.gpu.finish();
       ctx.drawImage(this.gpu.canvas, 0, 0);
     }
+    if (!black) applyLook(ctx, show.effect, clock);
+    if (!black) alignment(ctx, show.map, clock, w, h);
     this.backend = gpu ? "WebGPU" : "Canvas 2D";
     if (!black && show.master < 1) {
       ctx.fillStyle = "rgba(0,0,0," + (1 - show.master) + ")";

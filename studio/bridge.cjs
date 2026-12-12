@@ -8,6 +8,9 @@ if (location.pathname.endsWith("/index.html")) {
     "interfaces",
     "lighting",
     "pixels",
+    "control",
+    "controlState",
+    "audioInput",
     "camera",
     "load",
     "save",
@@ -18,6 +21,7 @@ if (location.pathname.endsWith("/index.html")) {
     "dirty",
   ])
     api[name] = (...args) => ipcRenderer.invoke(name, ...args);
+  api.onCommand = (fn) => ipcRenderer.on("stage-command", (_e, c) => fn(c));
   api.onLevels = (fn) =>
     ipcRenderer.on("lighting-levels", (_e, levels) => fn(levels));
   api.onLightingError = (fn) =>
