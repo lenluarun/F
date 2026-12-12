@@ -23,14 +23,29 @@ Get-VerifiedFile 'https://github.com/electron/electron/releases/download/v45.7.0
 Get-VerifiedFile 'https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe' $edit '3e7801db1a5edbec91b49a24a094aad776cb4515488ea5a4ca2289c400eade2a'
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 [IO.Compression.ZipFile]::ExtractToDirectory($runtime, $stage)
+$codec = Join-Path $build 'ffmpeg-9.1-essentials_build.zip'
+Get-VerifiedFile 'https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.zip' $codec 'b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd'
+$tools = Join-Path $stage 'resources/tools'
+New-Item -Type Directory -Path $tools -Force | Out-Null
+$archive = [IO.Compression.ZipFile]::OpenRead($codec)
+try {
+    foreach ($name in @('bin/ffmpeg.exe','bin/ffprobe.exe','LICENSE','README.txt')) {
+        $entry = $archive.GetEntry("ffmpeg-9.1-essentials_build/$name")
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $tools $entry.Name))
+    }
+} finally { $archive.Dispose() }
+$env:PATH = "$tools;$env:PATH"
+node --test tests/suite.cjs
+if ($LASTEXITCODE) { throw 'Media tools test failed' }
 $exe = Join-Path $stage 'Stageworks.exe'
 Rename-Item (Join-Path $stage 'electron.exe') 'Stageworks.exe'
-& $edit $exe --set-icon "$PSScriptRoot/studio/assets/Stageworks.ico" --set-version-string ProductName 'Lenlu Stageworks' --set-version-string FileDescription 'Lenlu Stageworks' --set-version-string CompanyName 'Lenlu Groups' --set-version-string OriginalFilename 'Stageworks.exe' --set-file-version 1.2.0 --set-product-version 1.2.0
+& $edit $exe --set-icon "$PSScriptRoot/studio/assets/Stageworks.ico" --set-version-string ProductName 'Lenlu Stageworks' --set-version-string FileDescription 'Lenlu Stageworks' --set-version-string CompanyName 'Lenlu Groups' --set-version-string OriginalFilename 'Stageworks.exe' --set-file-version 1.3.1 --set-product-version 1.3.1
 if ($LASTEXITCODE) { throw 'Could not brand the Windows executable' }
 Copy-Item -Recurse studio (Join-Path $stage 'resources/app')
 Copy-Item -Recurse docs (Join-Path $stage 'docs')
 Copy-Item README.md (Join-Path $stage 'README.md')
-$portable = Join-Path $dist 'Lenlu-Stageworks-1.2.0-Windows-x64.zip'
+Set-Content -Path (Join-Path $stage 'Stageworks Converter.cmd') -Value '@start "" "%~dp0Stageworks.exe" --converter' -Encoding ascii
+$portable = Join-Path $dist 'Lenlu-Stageworks-1.3.1-Windows-x64.zip'
 if (Test-Path $portable) { Remove-Item $portable }
 [IO.Compression.ZipFile]::CreateFromDirectory($stage, $portable, [IO.Compression.CompressionLevel]::Optimal, $true)
 $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'

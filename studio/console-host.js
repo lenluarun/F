@@ -18,9 +18,11 @@ const refreshDesk = () => window.dispatchEvent(new Event("studio-update"));
 const assetKey = (c) => c.id || c.kind + "/" + c.name;
 function choose(row, col, fire = false) {
   if (!show.layers[row] || col < 0 || col >= COLUMNS) return;
+  studio.launchTarget = layer();
   li = row;
   si = col;
   if (fire) cue([[layer(), slot()]]);
+  studio.launchTarget = null;
   inspector();
   deck();
 }
@@ -92,7 +94,10 @@ stage
     refreshDesk();
   })
   .catch((e) => say(e.message, true));
+const presetCards = PRESETS.map((name) => ({ name, kind: "generator" }));
 window.studio = {
+  browse: stage.browse,
+  mediaAction: stage.mediaAction,
   snapshot() {
     const files = new Map(catalog);
     for (const l of show.layers)
@@ -108,9 +113,8 @@ window.studio = {
       output: screens.size > 0 || (!!out && !out.closed),
       cueVolume,
       learn: learnTarget?.key,
-      thumbs,
       assets: [...files.values()],
-      presets: PRESETS.map((name) => ({ name, kind: "generator" })),
+      presets: presetCards,
       selected: layer().clips[slot()],
       status: $("status").textContent,
     };
@@ -181,8 +185,8 @@ window.studio = {
     choose(row, col);
     cancel(layer());
     layer().clips[slot()] = {
-      ...c,
-      params: { ...(c.params || {}) },
+      ...structuredClone(c),
+      params: structuredClone(c.params || {}),
       cues: [...(c.cues || [])],
     };
     start(layer(), slot());

@@ -175,12 +175,13 @@
             value="1"
         /></label>
         <div id="patch">
+          <div><button id="fixtureEditor">Fixture Editor…</button> <button id="resetFixture">Reset profile</button> <span id="fixtureName"></span></div>
           <label
             >Pixel layout<select id="colorOrder">
               <option>RGB</option>
               <option>GRB</option>
               <option>BRG</option>
-              <option>RGBW</option>
+              <option>RGBW</option><option>RGBA</option><option>BGR</option><option value="L">Luminance</option>
             </select></label
           >
           <label
@@ -275,6 +276,7 @@
       </div>
     </dialog>
     <script src="patterns.js"></script>
+    <script src="mixers.js"></script>
     <script src="show.js"></script>
     <script src="engine.js"></script>
     <script src="performance.js"></script>
@@ -282,10 +284,15 @@
     <script src="app.js"></script>
     <script src="inputs.js"></script>
     <script src="lighting.js"></script>
+    <script src="fixtures.js"></script>
     <script src="chain.js"></script>
     <script src="tools.js"></script>
     <script src="console-host.js"></script>
+    <script src="audio.js"></script>
+    <script src="editing.js"></script>
     <script src="workspace.js"></script>
+    <script src="update.js"></script>
+    <script src="values.js"></script>
     <script src="desk/console.js"></script>
   </body>
 </html>

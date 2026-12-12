@@ -3,6 +3,9 @@ import { host, tab, useDesk } from "../model";
 import { BrandPrismIcon } from "../assets/icons";
 export const menus: Record<string, Record<string, () => void>> = {
   Stageworks: {
+    "Check for Updates…": () => host.command("checkUpdates"),
+    "Audio Preferences…": () => host.command("audioPreferences"),
+    "Video converter…": () => void host.mediaAction("convert"),
     "Performance tools and notes…": () => host.command("performanceTools"),
     "Save show": () => host.command("save"),
     "Open show…": () => host.command("open"),
@@ -34,6 +37,7 @@ export const menus: Record<string, Record<string, () => void>> = {
       host.changeLayer(host.snapshot().li, "side", "Thru"),
   },
   Layer: {
+    "Blend modes…": () => host.command("blendModes"),
     "Duplicate layer": () => host.command("duplicateLayer"),
 
     "Pause or resume layer": () => host.command("pause"),
@@ -66,6 +70,7 @@ export const menus: Record<string, Record<string, () => void>> = {
     "Screens and slices…": () => host.command("editScreens"),
     "Toggle fullscreen output": () => host.command("output"),
     "Display and corner pin…": () => host.command("settings"),
+    "Fixture Editor…": () => host.command("fixtureEditor"),
     "Art-Net lighting…": () => host.command("lighting"),
     Blackout: () => host.command("blackout"),
   },
@@ -88,15 +93,25 @@ export const menus: Record<string, Record<string, () => void>> = {
   },
 };
 const checks = new Map<string, string>();
+for (const scope of ["Layer", "Group", "Column", "Deck"]) {
+  for (const op of ["Copy", "Cut", "Paste"]) {
+    const label = op + " " + scope.toLowerCase(),
+      id = op.toLowerCase() + scope + "Node";
+    menus[scope][label] = () => host.command(id);
+    checks.set(label, id);
+  }
+}
 for (const k of ["Column", "Group", "Layer", "Clip"]) {
   const name = k + " label & color…";
   menus[k][name] = () => host.command("label" + k);
   checks.set(name, "label" + k);
 }
 for (const k of ["Composition", "Group", "Layer", "Clip"]) {
+  menus[k][k + " effect stack…"] = () => host.command("stack" + k);
+  checks.set(k + " effect stack…", "stack" + k);
   for (const op of ["copy", "paste"]) {
     const name =
-      (op === "copy" ? "Copy " : "Paste ") + k.toLowerCase() + " effect";
+      (op === "copy" ? "Copy " : "Paste ") + k.toLowerCase() + " effects";
     menus[k][name] = () => host.command(op + k);
     checks.set(name, op + k);
   }
@@ -147,7 +162,17 @@ export function Menu() {
         <div className="menuItem" key={name}>
           <button
             aria-expanded={open === name}
-            onClick={() => set(open === name ? "" : name)}
+            onClick={() => {
+              host.clipboardScope = [
+                "Deck",
+                "Group",
+                "Layer",
+                "Column",
+              ].includes(name)
+                ? name
+                : "Clip";
+              set(open === name ? "" : name);
+            }}
           >
             {name}
           </button>
@@ -255,7 +280,7 @@ export function Header() {
         <b>
           STAGEWORKS <em>STUDIO</em>
         </b>
-        <small>1.2.0</small>
+        <small>1.3.1</small>
       </div>
       <nav>
         {modes.map((m) => (

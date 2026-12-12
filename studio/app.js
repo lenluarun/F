@@ -14,8 +14,7 @@ const act = (id, fn) =>
   });
 let cameraEnabled = false;
 const mixer = new Mixer($("program"), say);
-const thumbs = {},
-  pending = new Map(),
+const pending = new Map(),
   taps = [];
 let show,
   li = 0,
@@ -34,12 +33,18 @@ const layer = () => show.layers[li];
 const slot = (i = si) => show.bank * COLUMNS + i;
 const clockLabel = (s) =>
   Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+let lastDirtyState;
 function mark(value = true) {
   dirty = value;
   window.dispatchEvent(new Event("studio-update"));
-  window.stage
-    .dirty(dirty, !!rec || savingCapture)
-    .catch((e) => say(e.message, true));
+  const recording = !!rec || savingCapture;
+  const state = Number(dirty) + 2 * Number(recording);
+  if (lastDirtyState === state) return;
+  lastDirtyState = state;
+  window.stage.dirty(dirty, recording).catch((e) => {
+    lastDirtyState = undefined;
+    say(e.message, true);
+  });
 }
 function el(type, name, content) {
   const node = document.createElement(type);
@@ -66,8 +71,16 @@ function start(l, i) {
     say("Open Live input and start the video device for this session.", true);
     return;
   }
-  l.active = i;
-  mixer.launch(l, l.clips[i], show.fade);
+  const clip = l.clips[i];
+  const target =
+    clip.target === "Free Layer"
+      ? show.layers.find((x) => !mixer.tracks.has(x))
+      : clip.target === "Active Layer"
+        ? studio.launchTarget || layer()
+        : l;
+  if (!target) return say("No free layer", true);
+  target.active = target === l ? i : -1;
+  mixer.launch(target, clip, show.fade);
 }
 function cue(entries, column = false) {
   const now = performance.now();
@@ -153,13 +166,6 @@ function install(data, name) {
   showUI();
   cornerFields();
   mapOutput();
-}
-for (const name of PRESETS) {
-  const cv = el("canvas");
-  cv.width = 160;
-  cv.height = 90;
-  drawPreset(cv.getContext("2d"), name, 160, 90, 1);
-  thumbs[name] = cv.toDataURL();
 }
 act("pause", () => {
   mixer.pause(layer());
@@ -301,34 +307,52 @@ act("tap", () => {
   if (taps.length >= 2)
     tempo(Math.round((60000 * (taps.length - 1)) / (t - taps[0])));
 });
+// Retain fractional refresh intervals (e.g. 24 fps on 60 Hz). When late,
+// drop elapsed slots instead of issuing a burst of catch-up frames.
+let nextFrame = 0,
+  lastAnimation = 0,
+  frameRate = 0;
 function tick(t) {
-  if (t - tick.last >= 1000 / show.frameRate - 1) {
-    try {
-      mixer.frame(show, black, t);
-    } catch (err) {
-      if (mixer.gpu?.ready) {
-        mixer.gpu.ready = false;
-        say("Switched to Canvas 2D · " + err.message, true);
-      } else {
-        say(err.message, true);
-        tick.last = t;
-        return;
-      }
-    }
+  const interval = 1000 / show.frameRate;
+  if (frameRate !== show.frameRate) {
+    frameRate = show.frameRate;
+    nextFrame = t;
+  }
+  if (t + 0.8 < nextFrame) return;
+  nextFrame += (1 + Math.floor((t + 0.8 - nextFrame) / interval)) * interval;
+  try {
+    mixer.frame(show, black, performance.now());
     mixer.frames = (mixer.frames || 0) + 1;
-    tick.last = t;
+  } catch (err) {
+    if (mixer.gpu?.ready) {
+      mixer.gpu.ready = false;
+      say("Switched to Canvas 2D · " + err.message, true);
+    } else say(err.message, true);
   }
 }
-tick.last = -100;
-function drawFrame() {
+function drawFrame(t) {
   requestAnimationFrame(drawFrame);
-  tick(performance.now());
+  lastAnimation = performance.now();
+  if (!document.hidden) tick(t);
 }
-// A hidden window may receive no animation callbacks at all.
-setInterval(() => {
+// Keep feeding projectors and recorders if the desk stops receiving rAF.
+function backgroundFrame() {
   const now = performance.now();
-  if (now - tick.last > 1000 / show.frameRate + 5) tick(now);
-}, 10);
+  const background = document.hidden || now - lastAnimation > 50;
+  if (background) tick(now);
+  setTimeout(
+    backgroundFrame,
+    background ? Math.max(4, nextFrame - performance.now()) : 32,
+  );
+}
+document.addEventListener("visibilitychange", () => {
+  nextFrame = performance.now();
+});
+// The mixer already paces the program at show.frameRate. A second capture
+// timer can miss alternating frames when a draw lands just before its tick.
+function captureProgram() {
+  return mixer.canvas.captureStream();
+}
 function bankMenu() {
   const base = $("banks");
   base.replaceChildren();
@@ -347,7 +371,10 @@ act("addBank", () => {
   if (show.banks.length >= 16) return;
   show.columnRules.push(...Array.from({ length: COLUMNS }, () => rules()));
   show.banks.push("Deck " + (show.banks.length + 1));
-  for (const l of show.layers) l.clips.push(...Array(COLUMNS).fill(null));
+  for (const l of show.layers)
+    l.clips.push(
+      ...l.clips.slice(0, COLUMNS).map((c) => (c?.persistent ? c : null)),
+    );
   show.bank = show.banks.length - 1;
   si = 0;
   bankMenu();
@@ -504,7 +531,7 @@ act("output", async () => {
       await new Promise((r) => setTimeout(r, 40));
     }
     if (!vid) throw Error("Output display did not initialize.");
-    stream = $("program").captureStream(show.frameRate);
+    stream = captureProgram();
     vid.srcObject = stream;
     await vid.play();
     mapOutput();
@@ -667,7 +694,7 @@ act("record", async () => {
   }
   if (savingCapture) return;
   mixer.audio();
-  const media = $("program").captureStream(show.frameRate);
+  const media = captureProgram();
   for (const t of mixer.audioFeed.stream.getAudioTracks())
     media.addTrack(t.clone());
   const mime = ["video/webm;codecs=vp8,opus", "video/webm"].find((t) =>
@@ -756,4 +783,5 @@ document.addEventListener("keydown", (e) => {
   }
 });
 install(demo(), "First light");
+setTimeout(backgroundFrame, 50);
 requestAnimationFrame(drawFrame);

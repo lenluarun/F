@@ -48,7 +48,7 @@ const { _electron, chromium } = require("playwright-core"),
     await b("User manual…").click();
     await d
       .frameLocator("iframe")
-      .getByText("Stageworks 1.2 operator manual", { exact: true })
+      .getByText("Stageworks 1.3 operator manual", { exact: true })
       .last()
       .waitFor();
     await b("Done").click();

@@ -24,6 +24,8 @@ const BLENDS = [
   "difference",
   "color-dodge",
   "color-burn",
+  ...Object.keys(recipes),
+  ...Object.keys(customMix),
 ];
 const PRESETS = [
   "Helix",
@@ -36,6 +38,7 @@ const PRESETS = [
   "Starfield",
   "Chromatic rings",
   ...patterns.keys(),
+  "Blank",
 ];
 const mapping = () => [
   [0, 0],
@@ -151,6 +154,9 @@ function rules(o) {
     ignore: typeof o?.ignore === "boolean" ? o.ignore : null,
   };
 }
+function readChain(v) {
+  return Array.isArray(v) ? v.slice(0, 8).map(readLook) : [];
+}
 function sanitizeClip(c) {
   const n = normalizeClip(c);
   if (!n) return null;
@@ -158,6 +164,20 @@ function sanitizeClip(c) {
   Object.assign(n, rules(c));
   n.ltc = validTimecode(c.ltc) ? c.ltc : "";
   n.params = readLook(p);
+  n.chain = readChain(c.chain);
+  if (c.filters)
+    n.filters = Object.fromEntries(
+      ["hue", "saturation", "brightness", "contrast", "blur", "react"]
+        .filter((k) => Number.isFinite(c.filters[k]))
+        .map((k) => [k, bounded(c.filters[k], ...FX[k])]),
+    );
+  if (["cover", "contain", "stretch", "original"].includes(p.fit))
+    n.params.fit = p.fit;
+  if (
+    !/^data:image\/(png|jpeg);base64,/.test(n.thumbnail) ||
+    n.thumbnail.length > 180000
+  )
+    delete n.thumbnail;
   if (["Forward", "Reverse", "Ping pong", "Random"].includes(p.direction))
     n.params.direction = p.direction;
   n.params.sync = bounded(p.sync, 0, 256, 0);
@@ -236,6 +256,7 @@ function normalize(input) {
   out.groups = Array.from({ length: 4 }, (_, i) => ({
     ...rules(input.groups?.[i]),
     ...readLook(input.groups?.[i]),
+    chain: readChain(input.groups?.[i]?.chain),
     opacity: bounded(input.groups?.[i]?.opacity, 0, 1, 1),
   }));
   out.columnRules = Array.from({ length: out.banks.length * COLUMNS }, (_, i) =>
@@ -261,6 +282,10 @@ function normalize(input) {
       while (row.length < COLUMNS) row.push(null);
       return row;
     });
+    for (const [i, c] of n.clips.entries())
+      if (c?.persistent)
+        for (let j = i % COLUMNS; j < n.clips.length; j += COLUMNS)
+          n.clips[j] = c;
     n.active =
       Number.isInteger(l.active) && l.clips[l.active]
         ? legacy
@@ -272,6 +297,7 @@ function normalize(input) {
     Object.assign(n, rules(l));
     n.group = Number.isInteger(l.group) ? bounded(l.group, 0, 4, 0) : 0;
     n.effect = readLook(l.effect);
+    n.chain = readChain(l.chain);
     const mod = l.mod || {};
     n.mod = {
       wave: waves.includes(mod.wave) ? mod.wave : "Off",

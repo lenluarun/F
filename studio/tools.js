@@ -3,7 +3,12 @@ const panel = document.createElement("dialog");
 panel.id = "tools";
 document.body.append(panel);
 function disconnectFFT() {
-  if (mixer.ltc) mixer.ltc.port.onmessage = null;
+  for (const node of mixer.ltcNodes || []) node.port.onmessage = null;
+  mixer.ltcNodes = [];
+  mixer.fftSource?.disconnect();
+  mixer.fftGain?.disconnect();
+  mixer.fftStream?.getTracks().forEach((track) => track.stop());
+  mixer.fftSource = mixer.fftStream = mixer.fftGain = null;
   mixer.ltc = null;
   lastCode = -1;
   mixer.mic?.disconnect();
@@ -135,23 +140,7 @@ function openTools() {
           mixer.input.getTracks().forEach((track) => track.stop());
           disconnectFFT();
         } else {
-          mixer.audio();
-          await stage.audioInput(true);
-          mixer.input = await navigator.mediaDevices.getUserMedia({
-            audio: {
-              echoCancellation: false,
-              autoGainControl: false,
-              noiseSuppression: false,
-            },
-          });
-          mixer.external = mixer.ac.createAnalyser();
-          mixer.external.fftSize = 512;
-          mixer.mic = mixer.ac.createMediaStreamSource(mixer.input);
-          mixer.mic.connect(mixer.external);
-          mixer.ltcModule ??= mixer.ac.audioWorklet.addModule("ltc-worklet.js");
-          await mixer.ltcModule;
-          attachLTC();
-          mixer.input.getAudioTracks()[0].onended = disconnectFFT;
+          await connectAudio();
         }
       } catch (e) {
         disconnectFFT();
@@ -319,14 +308,16 @@ function apiPanel(section) {
   }
 }
 let lastCode = -1;
-function attachLTC() {
+function attachLTC(split, channel) {
   const node = new AudioWorkletNode(mixer.ac, "stageworks-ltc", {
     numberOfOutputs: 0,
+    processorOptions: { fps: audioPrefs.fps },
   });
   mixer.ltc = node;
-  mixer.mic.connect(node);
+  (mixer.ltcNodes ??= []).push(node);
+  split.connect(node, channel);
   node.port.onmessage = ({ data }) => {
-    if (node !== mixer.ltc || lastCode === data) return;
+    if (!mixer.ltcNodes.includes(node) || lastCode === data) return;
     lastCode = data;
     const code = [
       Math.floor(data / 360000),

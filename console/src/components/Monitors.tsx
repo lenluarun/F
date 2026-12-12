@@ -11,6 +11,7 @@ export function Monitors() {
   const pg = useRef<HTMLCanvasElement>(null),
     pv = useRef<HTMLCanvasElement>(null),
     timeRef = useRef<HTMLSpanElement>(null),
+    position = useRef<HTMLInputElement>(null),
     scrub = useRef<HTMLInputElement>(null);
   const [grid, setGrid] = useState(false),
     [playing, setPlaying] = useState(true),
@@ -19,6 +20,8 @@ export function Monitors() {
   useEffect(() => {
     let raf = 0,
       last = performance.now(),
+      next = last,
+      previewStamp = -1,
       phase = 0,
       media: HTMLMediaElement | HTMLImageElement | undefined;
     const gc = pg.current!.getContext("2d")!,
@@ -40,34 +43,49 @@ export function Monitors() {
       if (media instanceof HTMLMediaElement && Number.isFinite(media.duration))
         media.currentTime = Math.min(phase, media.duration);
     };
+    let release: (() => void) | undefined;
     let wasPlaying: boolean | undefined;
     const draw = (t: number) => {
       const settings = host.runtime.monitor;
-      if (t - last < 1000 / (settings?.fps || 24) - 1) {
+      const interval = 1000 / (settings?.fps || 24);
+      if (t + 0.8 < next) {
         raf = requestAnimationFrame(draw);
         return;
       }
+      next += (1 + Math.floor((t + 0.8 - next) / interval)) * interval;
+      const visible = !settings?.off?.includes(0);
+      const preview = visible && settings?.monitor !== "Program";
       const width = settings?.quality || 320;
       for (const ctx of [gc, pc])
         if (ctx.canvas.width !== width) {
+          previewStamp = -1;
           ctx.canvas.width = width;
           ctx.canvas.height = (width * 9) / 16;
           ctx.setTransform(width / 320, 0, 0, width / 320, 0, 0);
         }
-      if (settings?.monitor !== "Preview")
+      if (visible && settings?.monitor !== "Preview")
         gc.drawImage(host.program, 0, 0, 320, 180);
       const elapsed = (t - last) / 1000;
       last = t;
       if (control.current.playing) phase += elapsed;
-      pc.fillStyle = "#060910";
-      pc.fillRect(0, 0, 320, 180);
-      if (clip?.kind === "generator")
-        host.drawPreset(pc, clip.name, 320, 180, phase);
+      const stamp = clip?.name === "Timecode" ? Math.floor(phase) : phase;
+      if (preview && (clip?.kind !== "generator" || stamp !== previewStamp)) {
+        pc.fillStyle = "#060910";
+        pc.fillRect(0, 0, 320, 180);
+        if (clip?.kind === "generator") {
+          host.drawPreset(pc, clip.name, 320, 180, phase);
+          previewStamp = stamp;
+        }
+      }
       if (media instanceof HTMLMediaElement) {
-        media.volume = control.current.volume;
-        media.muted = control.current.volume === 0;
-        if (wasPlaying !== control.current.playing) {
-          wasPlaying = control.current.playing;
+        if (control.current.volume > 0 && !release)
+          release = host.routePreview(media);
+        const volume = control.current.volume;
+        if (media.volume !== volume) media.volume = volume;
+        if (media.muted !== (volume === 0)) media.muted = volume === 0;
+        const shouldPlay = control.current.playing && (preview || volume > 0);
+        if (wasPlaying !== shouldPlay) {
+          wasPlaying = shouldPlay;
           if (wasPlaying) void media.play().catch(() => {});
           else media.pause();
         }
@@ -80,9 +98,9 @@ export function Monitors() {
         phase = media.currentTime;
       }
       const camera =
-        clip?.kind === "camera"
+        preview && clip?.kind === "camera"
           ? host.runtime.tracks.get(
-              host.snapshot().show.layers[host.snapshot().li],
+              useDesk.getState().snap.show.layers[useDesk.getState().snap.li],
             )?.now.el
           : null;
       const source = camera instanceof HTMLVideoElement ? camera : media;
@@ -99,6 +117,7 @@ export function Monitors() {
             ? source.naturalHeight
             : 0;
       if (
+        preview &&
         w &&
         h &&
         (source instanceof HTMLImageElement ||
@@ -118,13 +137,15 @@ export function Monitors() {
             h * z,
           );
       }
-      if (clip?.kind === "audio") {
+      if (preview && clip?.kind === "audio") {
         pc.fillStyle = "#5ce7e2";
         pc.font = "16px monospace";
         pc.textAlign = "center";
         pc.fillText(tc(phase), 160, 95);
       }
       cueHead.time = phase;
+      if (position.current && !position.current.matches(":focus"))
+        position.current.value = phase.toFixed(2);
       if (scrub.current && document.activeElement !== scrub.current)
         scrub.current.value = String(
           phase % (Number(scrub.current.max) || 3600),
@@ -140,6 +161,7 @@ export function Monitors() {
     };
     raf = requestAnimationFrame(draw);
     return () => {
+      release?.();
       cancelAnimationFrame(raf);
       cueHead.seek = () => {};
       if (media instanceof HTMLMediaElement) {
@@ -226,6 +248,24 @@ export function Monitors() {
           step=".01"
           defaultValue="0"
           onInput={(e) => cueHead.seek(+e.currentTarget.value)}
+        />
+        <input
+          ref={position}
+          aria-label="Preview seconds"
+          className="numeric"
+          type="number"
+          min="0"
+          step=".01"
+          max={duration}
+          onBlur={(e) => {
+            if (Number.isFinite(e.target.valueAsNumber))
+              cueHead.seek(
+                Math.max(0, Math.min(duration, e.target.valueAsNumber)),
+              );
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
         />
       </div>
     </section>

@@ -1,8 +1,9 @@
 // Forward LTC, non-drop, nominal 24–30 frames per second. A transition
 // at the midpoint of a bit cell encodes a one in biphase mark coding.
 class LinearTimecode extends AudioWorkletProcessor {
-  constructor() {
+  constructor(options) {
     super();
+    this.fps = options?.processorOptions?.fps;
     this.bits = new Uint8Array(80);
     this.count = 0;
     this.edge = 0;
@@ -29,7 +30,7 @@ class LinearTimecode extends AudioWorkletProcessor {
       s = this.digit(16, 3),
       m = this.digit(32, 3),
       h = this.digit(48, 2);
-    if (f < 30 && s < 60 && m < 60 && h < 24)
+    if (f < Math.ceil(this.fps || 30) && s < 60 && m < 60 && h < 24)
       this.port.postMessage(((h * 60 + m) * 60 + s) * 100 + f);
   }
   process(inputs) {
@@ -48,7 +49,7 @@ class LinearTimecode extends AudioWorkletProcessor {
         this.count = 0;
         continue;
       }
-      if (seconds < 0.000335) {
+      if (seconds < (this.fps ? 0.75 / (80 * this.fps) : 0.000335)) {
         if (this.half) this.bit(1);
         this.half = !this.half;
       } else {

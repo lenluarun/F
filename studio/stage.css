@@ -313,3 +313,83 @@ body.studio-mode {
   max-height: 92vh;
   overflow: auto;
 }
+dialog.prefs,
+dialog#chain,
+dialog#tools {
+  background: #1e1e1e;
+  color: #eee;
+}
+dialog .bar {
+  background: #2b2b2b;
+}
+.prefs h2,
+.toolGrid legend {
+  color: #4ed8a4;
+}
+dialog input {
+  accent-color: #4ed8a4;
+  min-width: 0;
+}
+dialog input.exact[type="number"] {
+  width: 63px;
+  flex: 0 0 63px;
+  padding: 4px;
+}
+dialog .accent {
+  background: #4ed8a4;
+  border-color: #4ed8a4;
+}
+dialog.fixtures {
+  width: min(1120px, 96vw);
+}
+.fixtures[open] {
+  display: grid;
+  grid-template-columns: 180px 320px minmax(200px, 1fr);
+  gap: 14px;
+}
+.fixtures section {
+  min-width: 0;
+  background: #242424;
+  padding: 12px;
+  border-radius: 6px;
+}
+.fixtures section:first-child select {
+  width: 100%;
+  display: block;
+  margin: 10px 0;
+}
+.fixtures .field {
+  gap: 3px;
+  white-space: nowrap;
+}
+.fixtures .field input[type="number"] {
+  width: 76px;
+}
+.pixelGrid {
+  display: grid;
+  gap: 4px;
+  overflow: auto;
+  max-height: 55vh;
+  margin-top: 16px;
+}
+.pixelGrid span {
+  background: #184334;
+  color: #85f8ce;
+  padding: 8px 2px;
+  text-align: center;
+  border: 1px solid #39745f;
+  border-radius: 4px;
+  font: 11px monospace;
+}
+dialog.blends {
+  width: min(740px, 95vw);
+}
+.blendGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.blendGrid button {
+  padding: 7px 4px;
+  margin: 2px;
+  text-align: left;
+}

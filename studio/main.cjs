@@ -19,6 +19,13 @@ const lighting = new Lighting((event, ...args) =>
 );
 const { pathToFileURL } = require("node:url");
 const types = {
+  avi: "video/x-msvideo",
+  mkv: "video/x-matroska",
+  mxf: "video/mxf",
+  mpeg: "video/mpeg",
+  mpg: "video/mpeg",
+  flac: "audio/flac",
+  bmp: "image/bmp",
   mp4: "video/mp4",
   webm: "video/webm",
   mov: "video/quicktime",
@@ -195,6 +202,26 @@ async function mediaResponse(req) {
     return new Response(null, { status: 404 });
   }
 }
+function clipProperties(c) {
+  return Object.fromEntries(
+    [
+      "label",
+      "color",
+      "snap",
+      "ignore",
+      "fader",
+      "persistent",
+      "thumbnail",
+      "target",
+      "trigger",
+      "transport",
+      "stripAudio",
+      "stripVideo",
+      "chain",
+      "filters",
+    ].map((key) => [key, c[key]]),
+  );
+}
 function rewriteShow(input, fn) {
   if (
     !input ||
@@ -233,6 +260,12 @@ for (const flag of [
 ])
   app.commandLine.appendSwitch(flag);
 app.whenReady().then(() => {
+  protocol.handle("stage-media", mediaResponse);
+  const openConverter = require("./converter.cjs")(register, sources);
+  if (process.argv.includes("--converter")) {
+    openConverter();
+    return;
+  }
   const blocker = require("electron").powerSaveBlocker;
   const awake = blocker.start("prevent-app-suspension");
   const network = require("./remote.cjs").remote(
@@ -259,7 +292,6 @@ app.whenReady().then(() => {
     ),
   );
 
-  protocol.handle("stage-media", mediaResponse);
   session.defaultSession.setPermissionRequestHandler((wc, p, cb, details) => {
     const camera =
       p === "media" &&
@@ -306,6 +338,20 @@ app.whenReady().then(() => {
     },
   });
   safeWindow(desk, deskURL);
+  require("./update.cjs").updater(
+    trusted,
+    desk,
+    () =>
+      !dirty && !capturePending && BrowserWindow.getAllWindows().length === 1,
+  );
+  require("./library.cjs")(
+    trusted,
+    desk,
+    register,
+    sources,
+    types,
+    openConverter,
+  );
   desk.webContents.on("context-menu", (_e, p) => {
     const { Menu } = require("electron");
     if (p.isEditable)
@@ -428,6 +474,7 @@ app.whenReady().then(() => {
         if (!ids.has(c.file)) throw Error("Unregistered media reference.");
         return {
           file: path.relative(parent, copied.get(c.file) || c.file),
+          ...clipProperties(c),
           params: c.params,
           cues: c.cues,
           ltc: c.ltc,
@@ -456,6 +503,7 @@ app.whenReady().then(() => {
         if (!localPath(c.file)) throw Error("Invalid media path.");
         return {
           ...register(path.resolve(path.dirname(file), c.file)),
+          ...clipProperties(c),
           params: c.params,
           cues: c.cues,
           ltc: c.ltc,

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; media-src stage-media:; img-src 'self'"
+    />
+    <title>Stageworks Converter</title>
+    <link rel="stylesheet" href="converter.css" />
+  </head>
+  <body>
+    <header>
+      <img src="assets/lenlu.svg" alt="" /><strong
+        >Stageworks <em>Converter</em></strong
+      ><span></span> <button id="packs">Footage packs</button
+      ><button id="sequence">＋ Image sequence</button
+      ><button class="primary" id="add">＋ Add media</button>
+    </header>
+    <main>
+      <section>
+        <div id="monitor">
+          <video controls playsinline></video>
+          <div id="empty">
+            Drop clips or images here<small
+              >Use Image sequence to combine numbered frames.</small
+            >
+          </div>
+        </div>
+        <div class="bar">
+          <b id="meta">Source preview</b><span></span
+          ><button id="preview" disabled>Prepare preview</button>
+        </div>
+        <div class="bar">
+          <h2>Queue</h2>
+          <b id="counter">0 jobs</b><span></span
+          ><button id="retry">Retry failed</button
+          ><button id="clear">Clear finished</button>
+        </div>
+        <div id="queue"></div>
+      </section>
+      <aside>
+        <h2>Output settings</h2>
+        <label>Preset<select id="preset"></select></label>
+        <div class="pair">
+          <input
+            id="name"
+            placeholder="New preset name"
+            maxlength="60"
+          /><button id="save">Save preset</button>
+        </div>
+        <hr />
+        <label
+          >Format<select id="format">
+            <option value="stage">Stageworks · VP9 / WebM</option>
+            <option value="lossless">Lossless · FFV1 / MKV</option>
+            <option value="copy">Stream copy · MKV</option>
+            <option value="dxv">DXV Normal · MOV</option>
+            <option value="prores">Apple ProRes · MOV</option>
+            <option value="jpeg">Motion JPEG · MOV</option>
+            <option value="mp4">H.264 · MP4</option>
+          </select></label
+        >
+        <div id="note"></div>
+        <div class="pair">
+          <label
+            >Quality<select id="quality">
+              <option>Normal</option>
+              <option>High</option>
+            </select></label
+          >
+          <label class="inline"
+            ><input type="checkbox" id="alpha" />With alpha</label
+          >
+        </div>
+        <label
+          >Frame size<select id="size">
+            <option value="0">Same as source</option>
+            <option value="1280">HD · 1280 × 720</option>
+            <option value="1920">Full HD · 1920 × 1080</option>
+            <option value="3840">4K · 3840 × 2160</option>
+            <option value="-1">Custom</option>
+          </select></label
+        >
+        <div class="pair">
+          <label
+            >Width<input
+              type="number"
+              id="width"
+              min="0"
+              max="8192"
+              value="0" /></label
+          ><label
+            >Height<input
+              type="number"
+              id="height"
+              min="0"
+              max="8192"
+              value="0"
+          /></label>
+        </div>
+        <div class="pair">
+          <label
+            >FPS · 0 auto<input
+              id="fps"
+              type="number"
+              min="0"
+              max="240"
+              step="any"
+              value="0" /></label
+          ><label
+            >Still length (s)<input
+              id="still"
+              type="number"
+              min=".01"
+              step="any"
+              value="5"
+          /></label>
+        </div>
+        <div class="pair">
+          <label
+            >In (s)<input
+              id="start"
+              type="number"
+              min="0"
+              step="any"
+              value="0" /></label
+          ><label
+            >Out (s) · 0 end<input
+              id="end"
+              type="number"
+              min="0"
+              step="any"
+              value="0"
+          /></label>
+        </div>
+        <label class="inline"
+          ><input type="checkbox" id="mute" />Remove audio</label
+        >
+        <hr />
+        <div class="pair">
+          <button id="folder">Choose folder…</button
+          ><button id="reset">Beside originals</button>
+        </div>
+        <small id="destination">Beside originals</small>
+      </aside>
+    </main>
+    <footer>
+      <div id="status" role="status">
+        Settings apply to all waiting jobs when you start.
+      </div>
+      <progress max="100" value="0"></progress
+      ><button id="cancel" disabled>Stop queue</button
+      ><button class="primary" id="run">Start queue ▶</button>
+    </footer>
+    <dialog>
+      <h2>Footage packs</h2>
+      <p>
+        Choose a destination, then paste one direct Resolume ZIP link per line.
+        Downloads stay zipped. Account pages and redirects need the vendor
+        website.
+      </p>
+      <textarea rows="6" placeholder="https://…"></textarea>
+      <div class="pair">
+        <button id="store">Browse footage ↗</button
+        ><button id="enqueue">Add downloads</button
+        ><button id="close">Close</button>
+      </div>
+    </dialog>
+    <script src="converter.js"></script>
+  </body>
+</html>

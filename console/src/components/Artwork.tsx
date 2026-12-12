@@ -1,15 +1,50 @@
 import { useEffect, useState } from "react";
-import { host, keyOf, type Clip, useDesk } from "../model";
+import { host, keyOf, type Clip } from "../model";
 type Info = { src?: string; size?: string; duration?: number; waves?: string };
+type Job = { clip: Clip; listeners: Set<() => void> };
 const info = new Map<string, Info>(),
-  jobs = new Map<string, Promise<Info>>();
+  jobs = new Map<string, Job>();
+const pending = new Set<string>();
+let running = 0,
+  scheduled = false;
+function schedule() {
+  if (scheduled || running >= 2 || !pending.size) return;
+  scheduled = true;
+  requestIdleCallback(
+    () => {
+      scheduled = false;
+      const key = pending.values().next().value;
+      if (!key) return;
+      pending.delete(key);
+      const job = jobs.get(key)!;
+      running++;
+      void probe(job.clip)
+        .catch(() => ({}))
+        .then((result) => {
+          running--;
+          jobs.delete(key);
+          if (info.size >= 512) info.delete(info.keys().next().value!);
+          info.set(key, result);
+          job.listeners.forEach((notify) => notify());
+          schedule();
+        });
+      schedule();
+    },
+    { timeout: 80 },
+  );
+}
 async function probe(c: Clip): Promise<Info> {
-  if (c.kind === "generator")
+  if (c.kind === "generator") {
+    const cv = document.createElement("canvas");
+    cv.width = 160;
+    cv.height = 90;
+    host.drawPreset(cv.getContext("2d")!, c.name, 160, 90, 1);
     return {
-      src: host.snapshot().thumbs[c.name],
+      src: cv.toDataURL(),
       size: "GEN",
       duration: c.name === "Timecode" ? 3600 : undefined,
     };
+  }
   if (c.kind === "camera") return { size: "LIVE" };
   const url = host.mediaURL(c);
   if (c.kind === "image") {
@@ -17,7 +52,15 @@ async function probe(c: Clip): Promise<Info> {
     im.crossOrigin = "anonymous";
     im.src = url;
     await im.decode();
-    return { src: url, size: im.naturalWidth + "×" + im.naturalHeight };
+    const cv = document.createElement("canvas");
+    const scale = Math.min(1, 200 / im.naturalWidth, 200 / im.naturalHeight);
+    cv.width = Math.max(1, Math.round(im.naturalWidth * scale));
+    cv.height = Math.max(1, Math.round(im.naturalHeight * scale));
+    cv.getContext("2d")!.drawImage(im, 0, 0, cv.width, cv.height);
+    return {
+      src: cv.toDataURL(),
+      size: im.naturalWidth + "×" + im.naturalHeight,
+    };
   }
   const m = document.createElement(c.kind);
   m.crossOrigin = "anonymous";
@@ -100,31 +143,35 @@ async function probe(c: Clip): Promise<Info> {
 }
 export function useInfo(c?: Clip | null) {
   const key = c ? keyOf(c) : "";
-  const [, set] = useState(0);
+  const [local, set] = useState<{ key: string; result: Info }>();
+  const found =
+    info.get(key) ?? (local?.key === key ? local.result : undefined);
   useEffect(() => {
-    if (!c || info.has(key)) return;
-    let active = true;
-    let p = jobs.get(key);
-    if (!p) {
-      p = probe(c).catch(() => ({}));
-      jobs.set(key, p);
+    if (!c) return;
+    const notify = () => set({ key, result: info.get(key)! });
+    if (info.has(key)) {
+      notify();
+      return;
     }
-    void p.then((v) => {
-      info.set(key, v);
-      jobs.delete(key);
-      if (active) set((n) => n + 1);
-    });
+    let job = jobs.get(key);
+    if (!job) {
+      job = { clip: c, listeners: new Set() };
+      jobs.set(key, job);
+      pending.add(key);
+      schedule();
+    }
+    job.listeners.add(notify);
     return () => {
-      active = false;
+      job.listeners.delete(notify);
+      if (!job.listeners.size && pending.delete(key)) jobs.delete(key);
     };
   }, [key]);
-  return (key && info.get(key)) || ({} as Info);
+  return found || ({} as Info);
 }
 export function Art({ clip }: { clip: Clip }) {
-  const i = useInfo(clip),
-    thumb = useDesk((s) => s.snap.thumbs[clip.name]);
-  if (i.src || thumb)
-    return <img draggable={false} alt="" src={i.src || thumb} />;
+  const i = useInfo(clip);
+  if (clip.thumbnail || i.src)
+    return <img draggable={false} alt="" src={clip.thumbnail || i.src} />;
   if (i.waves)
     return (
       <svg

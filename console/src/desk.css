@@ -1,14 +1,14 @@
 @import "tailwindcss/utilities" source("./");
 :host {
   --canvas: #0b0e14;
-  --panel: #131720;
+  --panel: #1e1e1e;
   --surface: #1a202c;
-  --raised: #222938;
+  --raised: #2b2b2b;
   --line: #2a3241;
   --ink: #f1f5f9;
   --dim: #94a3b8;
-  --cyan: #00d4ff;
-  --teal: #14b8a6;
+  --cyan: #4ed8a4;
+  --teal: #4ed8a4;
   --mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, monospace;
   color: var(--ink);
   font:
@@ -969,7 +969,7 @@ footer .message {
 }
 .grip:hover,
 .grip:active {
-  background: #00d4ff88;
+  background: #4ed8a488;
 }
 .desk[data-monitor="Preview"] .monitors > :nth-child(-n + 3),
 .desk[data-monitor="Program"] .monitors > :nth-child(n + 4):not(.grip) {
@@ -1016,4 +1016,212 @@ footer .message {
 .drop button:disabled {
   opacity: 0.45;
   cursor: default;
+}
+.desk input.numeric {
+  width: 48px;
+  flex: 0 0 48px;
+  font: 11px var(--mono);
+  color: var(--cyan);
+  background: #171717;
+  border: 1px solid #404040;
+  text-align: right;
+  padding: 2px 4px;
+  border-radius: 3px;
+}
+.numeric::-webkit-inner-spin-button {
+  appearance: none;
+}
+.transport .master {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+}
+.master input[type="range"] {
+  grid-column: 1/-1;
+  width: 100%;
+}
+.transport .master .numeric,
+.desk .trackTools .numeric,
+.desk .cueVol .numeric {
+  width: 33px;
+  flex-basis: 33px;
+}
+.tempo input.numeric {
+  width: 54px;
+  font-size: 13px;
+}
+.master span {
+  white-space: nowrap;
+}
+@media (max-width: 1250px) {
+  .transport {
+    gap: 5px;
+    padding: 0 5px;
+  }
+  .transport .master {
+    font-size: 9px;
+    gap: 3px;
+  }
+  .transport .tempo {
+    gap: 2px;
+  }
+  .transport .tempo select {
+    max-width: 78px;
+  }
+  .transport .stereo .meter {
+    width: 40px;
+  }
+  .transport .buttons {
+    gap: 1px;
+  }
+  .transport .cueVol {
+    gap: 2px;
+  }
+  .transport button {
+    padding-inline: 3px;
+  }
+}
+.library .crumb {
+  gap: 2px;
+}
+.library .crumb button {
+  margin: 0;
+  padding: 3px 5px;
+}
+.crumb select {
+  min-width: 0;
+  flex: 1;
+  padding: 3px;
+  text-overflow: ellipsis;
+}
+.folder > button {
+  background: none;
+  border-color: transparent;
+  font-size: 11px;
+}
+.folder > div {
+  border-left: 1px solid #444;
+  margin-left: 12px;
+  padding-left: 5px;
+}
+.cards .asset {
+  width: 100%;
+  flex-shrink: 0;
+}
+.cards.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(94px, 1fr));
+  align-content: start;
+}
+.tiles .folder {
+  grid-column: 1/-1;
+}
+.tiles > .asset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.tiles .poster {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16/9;
+}
+.browserFoot button {
+  font-size: 10px;
+  background: none;
+  border: none;
+  color: var(--cyan);
+}
+.browserFoot div {
+  margin-top: 4px;
+  line-height: 1.4;
+}
+.cards:empty:before {
+  content: "No matching media";
+  color: var(--dim);
+  padding: 10px;
+}
+.tabs,
+.monTitle,
+.bar {
+  background: #2b2b2b;
+}
+button[aria-pressed="true"] {
+  color: #92ffda;
+  border-color: #35765f;
+  background: #184334;
+}
+.deckTabs {
+  display: flex;
+  min-width: 0;
+  overflow: auto;
+  gap: 3px;
+}
+.deckTabs button {
+  white-space: nowrap;
+}
+.context {
+  background: #1e1e1e;
+  max-width: 300px;
+  min-width: 220px;
+}
+.context strong {
+  padding: 8px 10px;
+  display: block;
+  max-width: 270px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cyan);
+}
+.context details {
+  margin: 0;
+  border: 0;
+  background: #2b2b2b;
+}
+.context summary {
+  padding: 5px 10px;
+}
+.context .swatches {
+  display: flex;
+  gap: 5px;
+  padding: 8px;
+}
+.context .swatches button {
+  height: 24px;
+  text-align: center;
+  padding: 0;
+}
+.drop {
+  max-height: 85vh;
+  overflow: auto;
+}
+.library .search,
+.monitors {
+  grid-template-columns: minmax(0, 1fr);
+}
+.library .crumb {
+  min-width: 0;
+}
+.library .crumb select {
+  width: 0;
+}
+.readout input[type="range"] {
+  min-width: 10px;
+  width: 40px;
+}
+.readout {
+  gap: 3px;
+  min-width: 0;
+}
+.readout button {
+  white-space: nowrap;
+}
+.deckTitle select {
+  max-width: 90px;
+}
+.deckTitle .deckTabs {
+  flex: 1;
+}
+.deckTitle .deckTabs button {
+  font-size: 10px;
 }
