@@ -1,0 +1,27 @@
+{
+  "name": "lenlu-stageworks-desktop",
+  "version": "1.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p console/tsconfig.json && vite build --config console/vite.config.mts",
+    "electron:dev": "npm run build && electron studio",
+    "package:zip": "python scripts/generate_mock_media.py && npm run build && python scripts/build_zip.py"
+  },
+  "dependencies": {
+    "mediabunny": "^1.66.6",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zustand": "^5.0.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@webgpu/types": "^0.1.60",
+    "electron": "45.7.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "~5.9.3",
+    "vite": "^6.4.0"
+  }
+}

@@ -3,6 +3,8 @@ if (location.pathname.endsWith("/index.html")) {
   const api = {};
   for (const name of [
     "pick",
+    "samples",
+    "telemetry",
     "interfaces",
     "lighting",
     "pixels",

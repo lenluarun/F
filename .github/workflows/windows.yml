@@ -13,6 +13,9 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - name: Build offline installer and portable app
         run: ./build.ps1
       - name: Install and run the packaged performance desk
@@ -26,6 +29,9 @@ jobs:
           if ($LASTEXITCODE) { throw 'Could not install test driver' }
           $env:NODE_PATH = "$env:RUNNER_TEMP/stage-test/node_modules"
           $env:STAGEWORKS_SCREENSHOT = "$pwd/dist/Stageworks-desk.png"
+          node tests/console.cjs "$dest/Stageworks.exe"
+          if ($LASTEXITCODE) { throw "Studio interface or media engine checks failed" }
+          Remove-Item Env:STAGEWORKS_SCREENSHOT
           node tests/installed.cjs "$dest/Stageworks.exe"
           if ($LASTEXITCODE) { throw 'Installed EXE checks failed' }
           $p = Start-Process "$dest/unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait -PassThru
@@ -36,19 +42,55 @@ jobs:
           path: dist/*
           compression-level: 0
           if-no-files-found: error
+  native:
+    name: Studio on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - run: node scripts/package-native.mjs
+      - name: Launch packaged studio and verify the console
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/studio-tests" --no-audit --no-fund playwright-core@1.65.2
+          export NODE_PATH="$RUNNER_TEMP/studio-tests/node_modules"
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            node tests/console.cjs "$PWD/build/native/Stageworks-linux-x64/Stageworks"
+          else
+            exe=$(find "$PWD/build/native" -path '*/Stageworks.app/Contents/MacOS/Stageworks' -type f -print -quit)
+            node tests/console.cjs "$exe"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lenlu-Stageworks-${{ matrix.os }}
+          path: dist/*
+          compression-level: 0
+          if-no-files-found: error
   release:
     if: startsWith(github.ref, 'refs/tags/stageworks-v')
-    needs: windows
+    needs: [windows,native]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Lenlu-Stageworks-Windows-x64
+          pattern: Lenlu-Stageworks-*
           path: dist
-      - name: Publish the verified Windows binaries
+          merge-multiple: true
+      - name: Publish desktop builds
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "Lenlu Stageworks 1.0.0" --notes "Standalone Windows x64 VJ mixer by Lenlu Groups. Download the Setup EXE for installation or extract the portable ZIP. Includes a playable demo, layered media mixing, multiple decks, A/B crossfader, fullscreen output, four-corner mapping, webcam input, cue trimming, MIDI, OSC and Art-Net lighting control, PNG snapshots, WebM recording and a guide. The installed EXE passed the Windows performance-desk checks. See the project README for supported formats and current limits."
+          cd dist
+          sha256sum *.exe *.zip *.tar.gz *.dmg *.png > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --prerelease ./* --repo "$GITHUB_REPOSITORY" --verify-tag --title "Lenlu Stageworks 1.1.0 — Studio preview" --notes "Electron-based preview. See docs/Phases.md for implementation status and hardware limitations. The new ten-column live studio shares one show engine with the classic desk. Includes independent preview, layer routing, four cue points, MIDI learn, local file browsing, WebGPU compositing, WebCodecs playback and stereo metering. Download Setup for Windows, a portable desktop build for your platform, or the Source ZIP with its per-file SHA-256 manifest. The Windows installer is unsigned and the macOS build is ad-hoc signed."

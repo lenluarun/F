@@ -9,7 +9,7 @@ function lightingForm() {
   $("universe").disabled = mode === "off";
   $("artHint").textContent =
     mode === "input"
-      ? "Channel 1 sets master, 2 crossfades, 3 enables blackout at 128, and 4 cues columns with values 1–8. Channels 5–12 fade layers from bottom to top."
+      ? "Channel 1 sets master, 2 crossfades, 3 enables blackout at 128, and 4 cues columns with values 1–10. Channels 5–12 fade layers from bottom to top."
       : mode === "output"
         ? "Samples the middle row of the program left to right. Each pixel uses three consecutive channels (RGB)."
         : "Choose input for a lighting console or output for an RGB fixture.";
@@ -109,7 +109,7 @@ stage.onLevels((values) => {
     values.length >= 4 &&
     values[3] !== artLast[3] &&
     values[3] >= 1 &&
-    values[3] <= 8
+    values[3] <= 10
   )
     launchColumn(values[3] - 1);
   let changed = false;

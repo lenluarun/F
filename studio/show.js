@@ -1,4 +1,5 @@
 "use strict";
+const COLUMNS = 10;
 const FX = {
   opacity: [0, 1, 1, 0.01],
   volume: [0, 1, 0.8, 0.01],
@@ -22,7 +23,17 @@ const BLENDS = [
   "overlay",
   "difference",
 ];
-const PRESETS = ["Helix", "Embers", "Lattice", "Tide", "Orbit", "Prism"];
+const PRESETS = [
+  "Helix",
+  "Embers",
+  "Lattice",
+  "Tide",
+  "Orbit",
+  "Prism",
+  "Timecode",
+  "Starfield",
+  "Chromatic rings",
+];
 const mapping = () => [
   [0, 0],
   [100, 0],
@@ -32,9 +43,12 @@ const mapping = () => [
 function baseLayer(n, banks = 1) {
   return {
     name: "Layer " + n,
-    clips: Array(8 * banks).fill(null),
+    clips: Array(COLUMNS * banks).fill(null),
     active: -1,
     side: "Thru",
+    solo: false,
+    videoMute: false,
+    bypass: false,
     blend: "source-over",
     fit: "cover",
     loop: true,
@@ -46,7 +60,9 @@ function demo() {
   const a = baseLayer(1),
     b = baseLayer(2),
     c = baseLayer(3);
-  PRESETS.forEach((p, i) => (a.clips[i] = { kind: "generator", name: p }));
+  PRESETS.slice(0, 5).forEach(
+    (p, i) => (a.clips[i] = { kind: "generator", name: p }),
+  );
   a.active = 0;
   b.clips[0] = { kind: "generator", name: "Orbit" };
   b.clips[2] = { kind: "generator", name: "Tide" };
@@ -55,13 +71,29 @@ function demo() {
   c.clips[1] = { kind: "generator", name: "Lattice" };
   c.blend = "lighter";
   c.opacity = 0.35;
+  const d = baseLayer(4);
+  const gen = (name) => ({ kind: "generator", name });
+  d.clips[0] = gen("Starfield");
+  d.clips[2] = gen("Embers");
+  d.clips[3] = gen("Prism");
+  c.clips[0] = gen("Timecode");
+  c.active = 0;
+  c.opacity = 1;
+  c.blend = "screen";
+  b.clips[1] = gen("Helix");
+  b.clips[3] = gen("Chromatic rings");
   return {
     version: 1,
-    layers: [a, b, c],
+    columns: COLUMNS,
+    volume: 1,
+    pan: 0,
+    speed: 1,
+    layers: [a, b, c, d],
     banks: ["Deck 1"],
     bank: 0,
     cross: 0.5,
-    width: 1280,
+    width: 1920,
+    frameRate: 60,
     bpm: 120,
     quant: 0,
     fade: 0.5,
@@ -89,10 +121,30 @@ function validMap(points) {
     return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) > 10;
   });
 }
+function sanitizeClip(c) {
+  const n = normalizeClip(c);
+  if (!n) return null;
+  const p = c.params || {};
+  n.params = {};
+  for (const [k, lo, hi, def] of [
+    ["panX", -1, 1, 0],
+    ["panY", -1, 1, 0],
+    ["zoom", 0.2, 3, 1],
+    ["rotate", -180, 180, 0],
+    ["speed", 0.1, 4, 1],
+  ])
+    if (Number.isFinite(p[k])) n.params[k] = bounded(p[k], lo, hi, def);
+  if (typeof p.loop === "boolean") n.params.loop = p.loop;
+  if (BLENDS.includes(p.blend)) n.params.blend = p.blend;
+  n.cues = Array.isArray(c.cues)
+    ? c.cues.slice(0, 4).map((v) => (Number.isFinite(v) && v >= 0 ? v : null))
+    : [];
+  return n;
+}
 function normalizeClip(c) {
   if (!c || typeof c !== "object") return null;
   if (c.kind === "generator" && PRESETS.includes(c.name))
-    return { kind: c.kind, name: c.name };
+    return { ...c, kind: c.kind, name: c.name };
   if (c.kind === "camera" && typeof c.device === "string")
     return {
       kind: "camera",
@@ -132,23 +184,52 @@ function normalize(input) {
   out.layers = input.layers.map((l, i) => {
     const n = baseLayer(i + 1, out.banks.length);
     n.name = String(l.name || n.name).slice(0, 28);
-    if (!Array.isArray(l.clips) || l.clips.length !== 8 * out.banks.length)
+    if (
+      !Array.isArray(l.clips) ||
+      ![8 * out.banks.length, COLUMNS * out.banks.length].includes(
+        l.clips.length,
+      )
+    )
       throw Error("Invalid clip slots.");
-    n.clips = l.clips.map(normalizeClip);
-    n.active = Number.isInteger(l.active) && n.clips[l.active] ? l.active : -1;
+    const legacy = l.clips.length === 8 * out.banks.length;
+    n.clips = out.banks.flatMap((_, bank) => {
+      const size = legacy ? 8 : COLUMNS;
+      const row = l.clips
+        .slice(bank * size, (bank + 1) * size)
+        .map(sanitizeClip);
+      while (row.length < COLUMNS) row.push(null);
+      return row;
+    });
+    n.active =
+      Number.isInteger(l.active) && l.clips[l.active]
+        ? legacy
+          ? Math.floor(l.active / 8) * COLUMNS + (l.active % 8)
+          : l.active
+        : -1;
     for (const [k, [min, max, def]] of Object.entries(FX))
       n[k] = bounded(l[k], min, max, def);
+    n.controls = Object.fromEntries(
+      Object.entries(l.controls || {}).filter(
+        ([k, v]) =>
+          Object.hasOwn(FX, k) && Number.isInteger(v) && v >= 0 && v <= 127,
+      ),
+    );
     n.side = ["Thru", "A", "B"].includes(l.side) ? l.side : "Thru";
     n.blend = BLENDS.includes(l.blend) ? l.blend : n.blend;
     n.fit = ["contain", "cover", "stretch"].includes(l.fit) ? l.fit : n.fit;
     n.loop = l.loop !== false;
     n.muted = l.muted === true;
+    for (const k of ["solo", "bypass", "videoMute"]) n[k] = l[k] === true;
     return n;
   });
   out.width = [640, 1280, 1920].includes(input.width) ? input.width : 1280;
+  out.volume = bounded(input.volume, 0, 1, 1);
+  out.pan = bounded(input.pan, -1, 1, 0);
+  out.speed = bounded(input.speed, 0.1, 4, 1);
+  out.frameRate = input.frameRate === 60 ? 60 : 30;
   out.master = bounded(input.master, 0, 1, 1);
   out.bpm = bounded(input.bpm, 30, 300, 120);
-  out.quant = [0, 1, 4].includes(input.quant) ? input.quant : 0;
+  out.quant = [0, 0.5, 1, 4].includes(input.quant) ? input.quant : 0;
   out.fade = [0, 0.25, 0.5, 1, 2].includes(input.fade) ? input.fade : 0.5;
   out.corners = validMap(input.corners) ? input.corners : mapping();
   return out;

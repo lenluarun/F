@@ -167,6 +167,8 @@ async function mediaResponse(req) {
       "Content-Type": source.type,
       "Accept-Ranges": "bytes",
       "Access-Control-Allow-Origin": "*",
+      "Access-Control-Expose-Headers":
+        "Content-Range, Accept-Ranges, Content-Length",
     };
     const range = req.headers.get("range");
     if (range) {
@@ -204,7 +206,10 @@ function rewriteShow(input, fn) {
   if (!Number.isInteger(bankCount) || bankCount < 1 || bankCount > 16)
     throw Error("Invalid deck count.");
   for (const layer of input.layers) {
-    if (!Array.isArray(layer.clips) || layer.clips.length !== 8 * bankCount)
+    if (
+      !Array.isArray(layer.clips) ||
+      ![8 * bankCount, 10 * bankCount].includes(layer.clips.length)
+    )
       throw Error("Invalid clip deck.");
     layer.clips = layer.clips.map((c) => (c && c.file ? fn(c) : c));
   }
@@ -237,8 +242,20 @@ app.whenReady().then(() => {
   );
   desk = new BrowserWindow({
     title: "Lenlu Stageworks",
-    width: 1470,
-    height: 920,
+    ...(process.platform === "win32"
+      ? {
+          titleBarStyle: "hidden",
+          titleBarOverlay: {
+            color: "#11151c",
+            symbolColor: "#b8c4d3",
+            height: 24,
+          },
+        }
+      : process.platform === "darwin"
+        ? { titleBarStyle: "hiddenInset" }
+        : {}),
+    width: 1920,
+    height: 1080,
     minWidth: 1024,
     minHeight: 680,
     backgroundColor: "#111318",
@@ -324,6 +341,8 @@ app.whenReady().then(() => {
         if (!ids.has(c.file)) throw Error("Unregistered media reference.");
         return {
           file: path.relative(parent, copied.get(c.file) || c.file),
+          params: c.params,
+          cues: c.cues,
           inPoint: c.inPoint,
           outPoint: c.outPoint,
         };
@@ -349,6 +368,8 @@ app.whenReady().then(() => {
         if (!localPath(c.file)) throw Error("Invalid media path.");
         return {
           ...register(path.resolve(path.dirname(file), c.file)),
+          params: c.params,
+          cues: c.cues,
           inPoint: c.inPoint,
           outPoint: c.outPoint,
         };
@@ -384,6 +405,20 @@ app.whenReady().then(() => {
     videoInputs = value === true;
     return videoInputs;
   });
+  trusted("samples", async () => {
+    const dir = path.join(__dirname, "samples");
+    return (await fsp.readdir(dir))
+      .filter((n) => /\.(wav|png|webm)$/i.test(n))
+      .sort()
+      .map((n) => register(path.join(dir, n)));
+  });
+  trusted("telemetry", () => ({
+    ...require("./telemetry.cjs").sample(),
+    displayHz: (
+      screen.getAllDisplays().find((d) => d.id === screenId) ||
+      screen.getPrimaryDisplay()
+    ).displayFrequency,
+  }));
   trusted("interfaces", localInterfaces);
   trusted("lighting", (config) => lighting.configure(config));
   trusted("pixels", (rgb) => lighting.pixels(rgb));

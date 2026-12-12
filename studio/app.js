@@ -31,10 +31,11 @@ let show,
   osc = false,
   midi = null;
 const layer = () => show.layers[li];
-const slot = (i = si) => show.bank * 8 + i;
+const slot = (i = si) => show.bank * COLUMNS + i;
 const clockLabel = (s) =>
   Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 function mark(value = true) {
+  window.dispatchEvent(new Event("studio-update"));
   dirty = value;
   $("showName").textContent = title + (dirty ? " •" : "");
   window.stage
@@ -110,16 +111,17 @@ function stop(l) {
   inspector();
 }
 function launchColumn(i) {
-  if (i >= 0 && i < 8) {
+  if (i >= 0 && i < COLUMNS) {
     cue(show.layers.map((l) => [l, slot(i)]));
   }
 }
 function deck() {
+  window.dispatchEvent(new Event("studio-update"));
   const grid = $("deck");
   grid.replaceChildren();
   const head = el("div", "track trackhead");
   head.append(el("span", "muted", "LAYER / COLUMN"));
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < COLUMNS; i++) {
     const b = button("▶  " + (i + 1), () => launchColumn(i));
     b.title = "Launch column " + (i + 1);
     head.append(b);
@@ -142,7 +144,7 @@ function deck() {
     halt.title = "Stop " + l.name;
     lead.append(pick, halt);
     row.append(lead);
-    l.clips.slice(slot(0), slot(0) + 8).forEach((clip, i) => {
+    l.clips.slice(slot(0), slot(0) + COLUMNS).forEach((clip, i) => {
       const b = el(
         "button",
         "slot" +
@@ -233,8 +235,14 @@ function showUI() {
   $("quant").value = show.quant;
   $("fade").value = show.fade;
   $("resolution").value = show.width;
+  $("frameRate").value = show.frameRate;
   $("format").textContent =
-    show.width + " × " + (show.width * 9) / 16 + "  /  30 FPS target";
+    show.width +
+    " × " +
+    (show.width * 9) / 16 +
+    "  /  " +
+    show.frameRate +
+    " FPS target";
   deck();
   inspector();
 }
@@ -383,9 +391,9 @@ act("import", async () => {
   const l = layer();
   const slots = [
     slot(),
-    ...Array.from({ length: 7 }, (_, i) => slot((si + i + 1) % 8)).filter(
-      (i) => !l.clips[i],
-    ),
+    ...Array.from({ length: COLUMNS - 1 }, (_, i) =>
+      slot((si + i + 1) % COLUMNS),
+    ).filter((i) => !l.clips[i]),
   ];
   if (clips.length > slots.length) {
     say(
@@ -455,6 +463,7 @@ function master(v) {
 }
 $("master").oninput = () => master(Number($("master").value));
 function blackout(v) {
+  window.dispatchEvent(new Event("studio-update"));
   black = v;
   inspector();
 }
@@ -485,8 +494,16 @@ $("seek").oninput = () => {
     m.currentTime = m.duration * Number($("seek").value);
 };
 function tick(t) {
-  if (t - tick.last >= 1000 / 30 - 1) {
-    mixer.frame(show, black, t);
+  if (t - tick.last >= 1000 / show.frameRate - 1) {
+    try {
+      mixer.frame(show, black, t);
+    } catch (err) {
+      if (mixer.gpu?.ready) {
+        mixer.gpu.ready = false;
+        say("Switched to Canvas 2D · " + err.message, true);
+      } else throw err;
+    }
+    mixer.frames = (mixer.frames || 0) + 1;
     tick.last = t;
   }
   if (t - tick.ui > 110) {
@@ -528,7 +545,7 @@ $("banks").onchange = () => {
 act("addBank", () => {
   if (show.banks.length >= 16) return;
   show.banks.push("Deck " + (show.banks.length + 1));
-  for (const l of show.layers) l.clips.push(...Array(8).fill(null));
+  for (const l of show.layers) l.clips.push(...Array(COLUMNS).fill(null));
   show.bank = show.banks.length - 1;
   si = 0;
   bankMenu();
@@ -558,11 +575,11 @@ act("removeBank", () => {
   const first = slot(0);
   for (const l of show.layers) {
     cancel(l);
-    if (l.active >= first && l.active < first + 8) {
+    if (l.active >= first && l.active < first + COLUMNS) {
       mixer.stop(l);
       l.active = -1;
-    } else if (l.active >= first + 8) l.active -= 8;
-    l.clips.splice(first, 8);
+    } else if (l.active >= first + COLUMNS) l.active -= COLUMNS;
+    l.clips.splice(first, COLUMNS);
   }
   show.banks.splice(show.bank, 1);
   show.bank = Math.min(show.bank, show.banks.length - 1);
@@ -685,7 +702,7 @@ act("output", async () => {
       await new Promise((r) => setTimeout(r, 40));
     }
     if (!vid) throw Error("Output display did not initialize.");
-    stream = $("program").captureStream(30);
+    stream = $("program").captureStream(show.frameRate);
     vid.srcObject = stream;
     await vid.play();
     mapOutput();
@@ -712,6 +729,16 @@ act("settings", async () => {
 act("closeConfig", () => $("config").close());
 $("display").onchange = () =>
   stage.target(Number($("display").value)).catch((e) => say(e.message, true));
+$("frameRate").onchange = () => {
+  if (rec || out) {
+    $("frameRate").value = show.frameRate;
+    say("Close output and finish recording before changing frame rate.", true);
+    return;
+  }
+  show.frameRate = Number($("frameRate").value);
+  showUI();
+  mark();
+};
 $("resolution").onchange = () => {
   if (rec) {
     $("resolution").value = show.width;
@@ -794,8 +821,9 @@ function hookMidi() {
         midiTiming(input.id, type, timeStamp);
         return;
       }
-      if ((type & 240) === 144 && v > 0 && n >= 36 && n <= 43)
+      if ((type & 240) === 144 && v > 0 && n >= 36 && n <= 45)
         launchColumn(n - 36);
+      if ((type & 240) === 176) studioCC(n, v);
       if ((type & 240) === 176 && n === 7) master(v / 127);
     };
 }
@@ -829,7 +857,7 @@ act("record", async () => {
   }
   if (savingCapture) return;
   mixer.audio();
-  const media = $("program").captureStream(30);
+  const media = $("program").captureStream(show.frameRate);
   for (const t of mixer.audioFeed.stream.getAudioTracks())
     media.addTrack(t.clone());
   const mime = ["video/webm;codecs=vp8,opus", "video/webm"].find((t) =>
@@ -897,6 +925,9 @@ act("record", async () => {
 });
 document.addEventListener("keydown", (e) => {
   if (
+    e
+      .composedPath()
+      .some((n) => ["INPUT", "TEXTAREA", "SELECT"].includes(n?.tagName)) ||
     document.querySelector("dialog[open]") ||
     e.repeat ||
     e.altKey ||
@@ -905,9 +936,9 @@ document.addEventListener("keydown", (e) => {
     ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)
   )
     return;
-  if (/^[1-8]$/.test(e.key)) {
+  if (/^[0-9]$/.test(e.key)) {
     e.preventDefault();
-    launchColumn(Number(e.key) - 1);
+    launchColumn((Number(e.key) + 9) % 10);
   }
   if (e.key.toLowerCase() === "b") {
     e.preventDefault();

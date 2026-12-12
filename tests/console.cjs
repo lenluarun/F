@@ -1,0 +1,216 @@
+const { _electron } = require("playwright-core");
+const assert = require("node:assert/strict"),
+  fs = require("node:fs/promises"),
+  path = require("node:path"),
+  os = require("node:os");
+(async () => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "stageworks-studio-"));
+  const args = ["--user-data-dir=" + tmp];
+  if (process.platform === "linux")
+    args.push("--no-sandbox", "--ozone-platform=headless");
+  if (process.env.STUDIO_SOFTWARE_GPU)
+    args.push(
+      "--enable-unsafe-webgpu",
+      "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader",
+      "--use-webgpu-adapter=swiftshader",
+    );
+  if (!process.env.STUDIO_SOFTWARE_GPU && process.platform === "linux")
+    args.push("--disable-gpu");
+  const app = await _electron.launch({
+    executablePath: process.argv[2],
+    args,
+    timeout: 60000,
+  });
+  try {
+    const desk = await app.firstWindow();
+    desk.setDefaultTimeout(15000);
+    const faults = [];
+    desk.on("pageerror", (e) => faults.push(e.message));
+    desk.on("console", (m) => {
+      if (m.type() === "error")
+        console.log("Renderer:", m.text().slice(0, 280));
+    });
+    const part = desk.locator("#studio-root");
+    await part.locator(".cell").last().waitFor();
+    await desk.setViewportSize({ width: 1920, height: 1080 });
+    await part
+      .getByRole("button", { name: "Phase tunnel.webm", exact: false })
+      .last()
+      .waitFor();
+    await desk.waitForTimeout(1000);
+    const bounds = await desk.evaluate(() => {
+      const r = document.querySelector("#studio-root").shadowRoot;
+      const all = (s) => [...r.querySelectorAll(s)];
+      return {
+        bands: [...r.querySelector(".desk").children].map((n) =>
+          Math.round(n.getBoundingClientRect().height),
+        ),
+        dock: all(".dock>section").map((x) =>
+          Math.round(x.getBoundingClientRect().width),
+        ),
+        cells: all(".cell").length,
+        overflow: document.documentElement.scrollHeight > innerHeight,
+      };
+    });
+    assert.deepEqual(bounds, {
+      bands: [24, 44, 428, 56, 504, 24],
+      dock: [464, 480, 512, 464],
+      cells: 40,
+      overflow: false,
+    });
+    console.log("Verified 1920×1080 six-band geometry and dock seams.");
+    if (process.env.STAGEWORKS_SCREENSHOT)
+      await desk.screenshot({ path: process.env.STAGEWORKS_SCREENSHOT });
+    await desk.setViewportSize({ width: 1280, height: 720 });
+    // Keep the software adapter responsive while exercising the same production pipeline.
+    await desk.evaluate(() => {
+      show.width = 640;
+      show.frameRate = 30;
+    });
+    assert.equal(
+      await desk.evaluate(
+        () =>
+          document.documentElement.scrollWidth === innerWidth &&
+          document.documentElement.scrollHeight === innerHeight,
+      ),
+      true,
+    );
+    await part.getByRole("textbox", { name: "Search media" }).fill("phase");
+    assert.equal(await part.locator(".asset").count(), 1);
+    await part
+      .locator(".asset")
+      .dragTo(
+        part.getByRole("button", {
+          name: "Layer 4, column 10, empty",
+          exact: true,
+        }),
+      );
+    await desk.waitForFunction(
+      () =>
+        show.layers[3].active === 9 &&
+        mixer.media(show.layers[3])?.readyState >= 2,
+    );
+    await desk.waitForFunction(
+      () => mixer.tracks.get(show.layers[3])?.now.frames?.frames?.length > 0,
+      undefined,
+      { timeout: 20000 },
+    );
+    console.log(
+      "Local WebM demuxed and decoded to renderer-owned VideoFrames.",
+    );
+    await part
+      .getByRole("button", { name: "Transport pause", exact: true })
+      .click();
+    assert.ok(
+      await desk.evaluate(() =>
+        [...mixer.tracks.values()].every((tr) => tr.paused),
+      ),
+    );
+    await part
+      .getByRole("button", { name: "Transport play", exact: true })
+      .click();
+    await part
+      .getByRole("button", { name: "Effects", exact: true })
+      .first()
+      .click();
+    await part
+      .getByRole("slider", { name: "Hue shift", exact: true })
+      .fill("80");
+    await desk.waitForFunction(
+      () => show.layers[3].hue === 80 && mixer.backend === "Canvas 2D",
+    );
+    await part
+      .getByRole("slider", { name: "Hue shift", exact: true })
+      .fill("0");
+    await part
+      .getByRole("button", { name: "Composition", exact: true })
+      .nth(1)
+      .click();
+    await part
+      .getByRole("button", {
+        name: "Layer 3, column 2, Pulse 120.wav",
+        exact: true,
+      })
+      .click();
+    await desk.waitForFunction(
+      () =>
+        mixer.stereo?.rms?.some((n) => n > -50) &&
+        mixer.stereo.peak[0] >= mixer.stereo.rms[0],
+    );
+    console.log("Stereo AudioWorklet reports live RMS and intersample peaks.");
+    if (process.env.STUDIO_REQUIRE_GPU)
+      await desk.waitForFunction(() => mixer.backend === "WebGPU", undefined, {
+        timeout: 10000,
+      });
+    console.log("Active renderer:", await desk.evaluate(() => mixer.backend));
+    if (await desk.evaluate(() => mixer.backend === "WebGPU")) {
+      // Directly compare production WGSL blend/transform pixels on known RGB patches.
+      const values = await desk.evaluate(() => {
+        const make = (color) => {
+          let c = document.createElement("canvas");
+          c.width = c.height = 16;
+          let ctx = c.getContext("2d");
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 16, 16);
+          return c;
+        };
+        const base = make("rgb(80,100,120)"),
+          top = make("rgb(100,40,20)"),
+          probe = make("black"),
+          g = mixer.gpu,
+          ctx = probe.getContext("2d"),
+          params = { opacity: 1, panX: 0, panY: 0, zoom: 1, angle: 0 };
+        return ["source-over", "lighter", "multiply", "screen", "overlay"].map(
+          (blend) => {
+            g.begin(16, 16);
+            g.layer(base, { ...params, blend: "source-over" }, 16, 16);
+            g.layer(top, { ...params, blend }, 16, 16);
+            g.finish();
+            ctx.drawImage(g.canvas, 0, 0);
+            return [...ctx.getImageData(8, 8, 1, 1).data].slice(0, 3);
+          },
+        );
+      });
+      const targets = [
+        [100, 40, 20],
+        [180, 140, 140],
+        [31, 16, 9],
+        [149, 124, 131],
+        [63, 31, 19],
+      ];
+      values.forEach((v, i) =>
+        v.forEach((n, j) =>
+          assert.ok(Math.abs(n - targets[i][j]) <= 2, JSON.stringify(values)),
+        ),
+      );
+      console.log(
+        "WGSL alpha, add, multiply, screen and overlay pixel values verified.",
+      );
+    }
+    assert.deepEqual(faults, []);
+    // Verify row-by-row remapping across two banks of a 1.0 show.
+    assert.ok(
+      await desk.evaluate(() => {
+        const a = baseLayer(1, 2);
+        a.clips = Array(16).fill(null);
+        a.clips[15] = { kind: "generator", name: "Orbit" };
+        a.active = 15;
+        const m = normalize({ version: 1, banks: ["A", "B"], layers: [a] });
+        return (
+          m.layers[0].active === 17 &&
+          m.layers[0].clips.length === 20 &&
+          m.layers[0].clips[17].name === "Orbit"
+        );
+      }),
+    );
+  } finally {
+    await app
+      .evaluate(({ dialog }) => (dialog.showMessageBoxSync = () => 1))
+      .catch(() => {});
+    await app.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

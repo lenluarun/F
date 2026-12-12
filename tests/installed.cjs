@@ -52,7 +52,7 @@ const assert = require("node:assert/strict"),
         });
       }, file);
     }
-    await wait(() => document.querySelectorAll(".slot").length === 24);
+    await wait(() => document.querySelectorAll(".slot").length === 40);
     assert.equal(await desk.title(), "Lenlu Stageworks");
     console.log("Demo loaded in installed EXE");
     if (process.env.STAGEWORKS_SCREENSHOT)
@@ -60,6 +60,32 @@ const assert = require("node:assert/strict"),
         path: process.env.STAGEWORKS_SCREENSHOT,
         fullPage: true,
       });
+    const ui = desk.locator("#studio-root");
+    await ui.locator(".cell").nth(39).waitFor();
+    await ui
+      .getByRole("button", { name: "Launch column 10", exact: true })
+      .click();
+    await wait(() => si === 9);
+    await ui.getByRole("button", { name: "Sources", exact: true }).click();
+    await ui.getByRole("textbox", { name: "Search media" }).fill("Starfield");
+    await ui.locator(".asset").dblclick();
+    await wait(
+      () =>
+        layer().clips[slot()].name === "Starfield" && layer().active === slot(),
+    );
+    await ui
+      .getByRole("button", { name: "Layer 1, column 2, Embers", exact: true })
+      .click({ modifiers: ["Shift"] });
+    await wait(() => li === 0 && si === 1 && show.layers[0].active === 0);
+    await ui
+      .getByRole("button", { name: "Mute picture Layer 1", exact: true })
+      .click();
+    await wait(() => show.layers[0].videoMute);
+    await ui
+      .getByRole("button", { name: "Mute picture Layer 1", exact: true })
+      .click();
+    await ui.getByRole("button", { name: "Stageworks", exact: true }).click();
+    await ui.getByRole("button", { name: "Classic desk", exact: true }).click();
     await desk.locator("#deck .trackhead button").nth(2).click();
     await wait(
       () => show.layers[0].active === 2 && show.layers[1].active === 2,
@@ -77,11 +103,11 @@ const assert = require("node:assert/strict"),
     await click("addBank");
     await wait(() => show.bank === 1 && show.banks.length === 2);
     await desk.locator(".preset").first().click();
-    await wait(() => show.layers[0].active === 8);
+    await wait(() => show.layers[0].active === 10);
     await desk.selectOption("#banks", "0");
-    await wait(() => show.bank === 0 && show.layers[0].active === 8);
+    await wait(() => show.bank === 0 && show.layers[0].active === 10);
     await click("layerUp");
-    await wait(() => li === 1 && show.layers[1].active === 8);
+    await wait(() => li === 1 && show.layers[1].active === 10);
     await click("layerDown");
     await desk.selectOption("#side", "A");
     await desk.locator("#cross").fill("1");
@@ -96,7 +122,7 @@ const assert = require("node:assert/strict"),
     );
     await click("blackout");
     await click("add");
-    await wait(() => show.layers.length === 4);
+    await wait(() => show.layers.length === 5);
     await click("liveInput");
     await click("useInput");
     await wait(
@@ -277,11 +303,11 @@ const assert = require("node:assert/strict"),
         "Show and media collected.",
     );
     const disk = JSON.parse(await fs.readFile(show));
-    assert.equal(disk.layers.length, 4);
+    assert.equal(disk.layers.length, 5);
     assert.equal(disk.corners[0][0], 8);
-    assert.equal(disk.layers[3].clips[0].inPoint, 0.2);
-    assert.equal(disk.layers[3].clips[0].outPoint, 0.9);
-    const rel = disk.layers[3].clips[0].file;
+    assert.equal(disk.layers[4].clips[0].inPoint, 0.2);
+    assert.equal(disk.layers[4].clips[0].outPoint, 0.9);
+    const rel = disk.layers[4].clips[0].file;
     assert.ok(!path.isAbsolute(rel));
     assert.deepEqual(
       await fs.readFile(path.resolve(tmp, rel)),
@@ -294,8 +320,8 @@ const assert = require("node:assert/strict"),
     await click("open");
     await wait(
       () =>
-        show.layers.length === 4 &&
-        mixer.media(show.layers[3])?.readyState >= 2 &&
+        show.layers.length === 5 &&
+        mixer.media(show.layers[4])?.readyState >= 2 &&
         mixer.ctx.getImageData(640, 360, 1, 1).data[0] > 155,
     );
     await click("add");
@@ -304,7 +330,7 @@ const assert = require("node:assert/strict"),
     await wait(
       () =>
         mixer.media(layer())?.readyState >= 2 &&
-        mixer.media(layer()).videoWidth === 1280,
+        mixer.media(layer()).videoWidth === show.width,
     );
     console.log("Recorded WebM reopened as a playable clip");
     assert.deepEqual(errors, []);

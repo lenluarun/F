@@ -230,7 +230,7 @@ input[type="range"] {
 }
 .track {
   display: grid;
-  grid-template-columns: 128px repeat(8, minmax(58px, 1fr));
+  grid-template-columns: 128px repeat(10, minmax(58px, 1fr));
   gap: 5px;
   margin-bottom: 5px;
 }
@@ -388,7 +388,7 @@ dialog p {
 }
 @media (max-width: 1110px) {
   .track {
-    grid-template-columns: 108px repeat(8, minmax(53px, 1fr));
+    grid-template-columns: 108px repeat(10, minmax(53px, 1fr));
   }
   .performance {
     grid-template-columns: 1.5fr 1fr;
@@ -472,4 +472,16 @@ dialog [hidden] {
 #artStatus {
   font: 12px monospace;
   color: #bfeba2;
+}
+
+body.studio-mode {
+  overflow: hidden;
+}
+body.studio-mode > header,
+body.studio-mode > main,
+body.studio-mode > footer {
+  display: none;
+}
+body:not(.studio-mode) > #studio-root {
+  display: none;
 }

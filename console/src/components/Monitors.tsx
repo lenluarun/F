@@ -1,0 +1,195 @@
+import { useEffect, useRef, useState } from "react";
+import { host, useDesk, keyOf, tc, type Clip } from "../model";
+import { Meter } from "./Transport";
+import { useInfo } from "./Artwork";
+export const cueHead = { time: 0, seek: (_t: number) => {} };
+export function Monitors() {
+  const s = useDesk((x) => x.snap),
+    clip = s.selected,
+    id = clip ? keyOf(clip) : "",
+    info = useInfo(clip);
+  const pg = useRef<HTMLCanvasElement>(null),
+    pv = useRef<HTMLCanvasElement>(null),
+    timeRef = useRef<HTMLSpanElement>(null),
+    scrub = useRef<HTMLInputElement>(null);
+  const [grid, setGrid] = useState(false),
+    [playing, setPlaying] = useState(true),
+    control = useRef({ playing, volume: s.cueVolume });
+  control.current = { playing, volume: s.cueVolume };
+  useEffect(() => {
+    let raf = 0,
+      last = performance.now(),
+      phase = 0,
+      media: HTMLMediaElement | HTMLImageElement | undefined;
+    const gc = pg.current!.getContext("2d")!,
+      pc = pv.current!.getContext("2d")!;
+    if (clip && ["image", "audio", "video"].includes(clip.kind)) {
+      media =
+        clip.kind === "image"
+          ? new Image()
+          : document.createElement(clip.kind as "audio" | "video");
+      media.crossOrigin = "anonymous";
+      if (media instanceof HTMLMediaElement) {
+        media.muted = true;
+        media.loop = true;
+      }
+      media.src = host.mediaURL(clip);
+    }
+    cueHead.seek = (t) => {
+      phase = Math.max(0, t);
+      if (media instanceof HTMLMediaElement && Number.isFinite(media.duration))
+        media.currentTime = Math.min(phase, media.duration);
+    };
+    let wasPlaying: boolean | undefined;
+    const draw = (t: number) => {
+      gc.drawImage(host.program, 0, 0, 320, 180);
+      const elapsed = (t - last) / 1000;
+      last = t;
+      if (control.current.playing) phase += elapsed;
+      pc.fillStyle = "#060910";
+      pc.fillRect(0, 0, 320, 180);
+      if (clip?.kind === "generator")
+        host.drawPreset(pc, clip.name, 320, 180, phase);
+      if (media instanceof HTMLMediaElement) {
+        media.volume = control.current.volume;
+        media.muted = control.current.volume === 0;
+        if (wasPlaying !== control.current.playing) {
+          wasPlaying = control.current.playing;
+          if (wasPlaying) void media.play().catch(() => {});
+          else media.pause();
+        }
+        phase = media.currentTime;
+      }
+      const camera =
+        clip?.kind === "camera"
+          ? host.runtime.tracks.get(
+              host.snapshot().show.layers[host.snapshot().li],
+            )?.now.el
+          : null;
+      const source = camera instanceof HTMLVideoElement ? camera : media;
+      const w =
+        source instanceof HTMLVideoElement
+          ? source.videoWidth
+          : source instanceof HTMLImageElement
+            ? source.naturalWidth
+            : 0;
+      const h =
+        source instanceof HTMLVideoElement
+          ? source.videoHeight
+          : source instanceof HTMLImageElement
+            ? source.naturalHeight
+            : 0;
+      if (
+        w &&
+        h &&
+        (source instanceof HTMLImageElement ||
+          source instanceof HTMLVideoElement)
+      ) {
+        const z = Math.min(320 / w, 180 / h);
+        pc.drawImage(
+          source,
+          (320 - w * z) / 2,
+          (180 - h * z) / 2,
+          w * z,
+          h * z,
+        );
+      }
+      if (clip?.kind === "audio") {
+        pc.fillStyle = "#5ce7e2";
+        pc.font = "16px monospace";
+        pc.textAlign = "center";
+        pc.fillText(tc(phase), 160, 95);
+      }
+      cueHead.time = phase;
+      if (scrub.current && document.activeElement !== scrub.current)
+        scrub.current.value = String(
+          phase % (Number(scrub.current.max) || 3600),
+        );
+      const tr = [...host.runtime.tracks.values()].at(-1);
+      if (timeRef.current)
+        timeRef.current.textContent = tc(
+          tr?.now.el instanceof HTMLMediaElement
+            ? tr.now.el.currentTime
+            : tr?.now.phase || 0,
+        );
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(raf);
+      cueHead.seek = () => {};
+      if (media instanceof HTMLMediaElement) {
+        media.pause();
+        media.removeAttribute("src");
+        media.load();
+      } else media?.removeAttribute("src");
+    };
+  }, [id]);
+  const duration = info.duration || 3600;
+  return (
+    <section className="monitors">
+      <div className="monTitle">
+        <b>Program monitor</b>
+        <span>Composition</span>
+        <button
+          aria-label="Toggle alignment grid"
+          aria-pressed={grid}
+          onClick={() => setGrid(!grid)}
+        >
+          ⊞
+        </button>
+      </div>
+      <div className="monitorPic">
+        <Meter vertical side={0} />
+        <div className={"screen " + (grid ? "gridOn" : "")}>
+          <canvas width="320" height="180" ref={pg} />
+          <span ref={timeRef} className="tc" />
+        </div>
+        <Meter vertical side={1} />
+      </div>
+      <div className="readout">
+        <span>
+          {s.show.width}×{(s.show.width * 9) / 16}
+        </span>
+        <button onClick={() => host.command("output")}>
+          {s.output ? "Close output" : "Open output ↗"}
+        </button>
+      </div>
+      <div className="monTitle">
+        <b>Preview monitor</b>
+        <span>{clip?.name || "Empty slot"}</span>
+      </div>
+      <div className="monitorPic">
+        <div className="screen">
+          <canvas width="320" height="180" ref={pv} />
+        </div>
+      </div>
+      <div className="readout">
+        <button
+          aria-label="Play or pause preview"
+          onClick={() => setPlaying(!playing)}
+        >
+          {playing ? "Ⅱ" : "▶"}
+        </button>
+        {[0, 1].map((n) => (
+          <button
+            key={n}
+            onClick={() => cueHead.seek(clip?.cues?.[n] ?? (duration * n) / 2)}
+          >
+            Cue {n + 1}
+          </button>
+        ))}
+        <input
+          type="range"
+          ref={scrub}
+          aria-label="Preview playhead"
+          min="0"
+          max={duration}
+          step=".01"
+          defaultValue="0"
+          onInput={(e) => cueHead.seek(+e.currentTarget.value)}
+        />
+      </div>
+    </section>
+  );
+}

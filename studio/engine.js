@@ -5,7 +5,98 @@ function drawPreset(ctx, name, w, h, t) {
   ctx.scale(w / 640, h / 360);
   ctx.fillStyle = "#070713";
   ctx.fillRect(0, 0, 640, 360);
-  if (name === "Helix" || name === "Tide") {
+  if (name === "Timecode") {
+    const left = 3599 - Math.floor(t % 3600),
+      label =
+        String(Math.floor(left / 60)).padStart(2, "0") +
+        ":" +
+        String(left % 60).padStart(2, "0");
+    const halo = ctx.createRadialGradient(320, 169, 3, 320, 160, 310);
+    halo.addColorStop(0, "#371242");
+    halo.addColorStop(0.53, "#170e30");
+    halo.addColorStop(1, "#05050d");
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, 640, 360);
+    ctx.strokeStyle = "#602e77";
+    ctx.lineWidth = 1;
+    for (let x = -600; x < 1300; x += 72) {
+      ctx.beginPath();
+      ctx.moveTo(320 + (x - 320) * 0.04, 202);
+      ctx.lineTo(x, 360);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 10; i++) {
+      const y = 202 + i * i * 2;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(640, y);
+      ctx.stroke();
+    }
+    const masks = [0x3f, 6, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 7, 0x7f, 0x6f];
+    const segments = [
+      [8, 0, 70, 0],
+      [76, 7, 76, 50],
+      [76, 63, 76, 106],
+      [8, 113, 70, 113],
+      [2, 63, 2, 106],
+      [2, 7, 2, 50],
+      [8, 56, 70, 56],
+    ];
+    function digits() {
+      let x = 0;
+      for (const char of label) {
+        const grad = ctx.createLinearGradient(0, 0, 0, 116);
+        grad.addColorStop(0, "#ffd0f9");
+        grad.addColorStop(0.5, "#ff6fd7");
+        grad.addColorStop(1, "#83d9ff");
+        ctx.strokeStyle = grad;
+        ctx.fillStyle = "#ffd0ff";
+        ctx.shadowColor = "#ff39ca";
+        ctx.shadowBlur = 13;
+        ctx.lineCap = "round";
+        ctx.lineWidth = 6;
+        if (char === ":") {
+          ctx.fillRect(x + 4, 34, 5, 6);
+          ctx.fillRect(x + 4, 77, 5, 6);
+          x += 26;
+          continue;
+        }
+        for (let j = 0; j < 7; j++)
+          if (masks[Number(char)] & (1 << j)) {
+            const [a, b, c, d] = segments[j];
+            ctx.beginPath();
+            ctx.moveTo(x + a, b);
+            ctx.lineTo(x + c, d);
+            ctx.stroke();
+          }
+        x += 95;
+      }
+    }
+    ctx.save();
+    ctx.translate(125, 91);
+    digits();
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha *= 0.12;
+    ctx.translate(125, 271);
+    ctx.scale(1, -0.47);
+    digits();
+    ctx.restore();
+  } else if (name === "Starfield" || name === "Chromatic rings") {
+    ctx.translate(320, 180);
+    for (let i = 0; i < 110; i++) {
+      const a = i * 2.39996 + t * 0.1,
+        rad = (i * 11 + t * (name === "Starfield" ? 22 : 6)) % 370;
+      ctx.strokeStyle =
+        "hsla(" + ((i * 2 + 198) % 360) + ",95%,70%," + (0.2 + rad / 600) + ")";
+      ctx.beginPath();
+      if (name === "Starfield") {
+        ctx.moveTo(Math.cos(a) * rad * 0.75, Math.sin(a) * rad * 0.75);
+        ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      } else ctx.ellipse(0, 0, rad, rad * 0.63, a * 0.06, a, a + 2.2);
+      ctx.stroke();
+    }
+  } else if (name === "Helix" || name === "Tide") {
     const sea = name === "Tide";
     const baseAlpha = ctx.globalAlpha;
     const glow = ctx.createRadialGradient(350, 174, 8, 345, 160, 290);
@@ -120,7 +211,28 @@ class Mixer {
     if (!this.ac) {
       this.ac = new AudioContext();
       this.bus = this.ac.createGain();
+      this.pan = this.ac.createStereoPanner();
+      this.pan.connect(this.bus);
       this.bus.connect(this.ac.destination);
+      this.ac.audioWorklet
+        .addModule("meter-worklet.js")
+        .then(() => {
+          this.meterNode = new AudioWorkletNode(this.ac, "stageworks-meter", {
+            numberOfOutputs: 0,
+            channelCount: 2,
+            channelCountMode: "explicit",
+          });
+          this.meterNode.port.onmessage = (e) => {
+            this.stereo = e.data;
+            window.dispatchEvent(
+              new CustomEvent("studio-meter", { detail: e.data }),
+            );
+          };
+          this.bus.connect(this.meterNode);
+        })
+        .catch((e) =>
+          this.report("Stereo meter unavailable · " + e.message, true),
+        );
       this.analyser = this.ac.createAnalyser();
       this.analyser.fftSize = 512;
       this.samples = new Float32Array(512);
@@ -133,6 +245,7 @@ class Mixer {
   release(source) {
     if (!source) return;
     source.closed = true;
+    source.frames?.close();
     if (source.capture) {
       for (const track of source.capture.getTracks()) track.stop();
       source.el.srcObject = null;
@@ -198,7 +311,7 @@ class Mixer {
       source.gain = this.ac.createGain();
       source.gain.gain.value = 0;
       source.node.connect(source.gain);
-      source.gain.connect(this.bus);
+      source.gain.connect(this.pan);
       el.loop = layer.loop;
       el.playbackRate = layer.speed;
       el.preload = "auto";
@@ -212,6 +325,8 @@ class Mixer {
         { once: true },
       );
     el.src = "stage-media://" + clip.id + "/";
+    if (clip.kind === "video" && this.openFrames)
+      source.frames = this.openFrames(el.src);
     if (el instanceof HTMLMediaElement)
       el.play().catch((err) => {
         if (!source.closed && err.name !== "AbortError")
@@ -260,12 +375,20 @@ class Mixer {
     if (!source) return;
     const dt = Math.max(0, clock - source.updated) * 0.001;
     source.updated = clock;
-    if (!paused) source.phase += dt * l.speed;
+    const p = source.clip.params || {},
+      speed = bounded(
+        l.speed * (p.speed ?? 1) * (this.showSpeed || 1),
+        0.0625,
+        16,
+        1,
+      ),
+      loop = p.loop ?? l.loop;
+    if (!paused) source.phase += dt * speed;
     const el = source.el;
     if (el instanceof HTMLMediaElement && source.clip.kind !== "camera") {
       const start = source.clip.inPoint || 0,
         end = source.clip.outPoint;
-      el.loop = l.loop && !start && !end;
+      el.loop = loop && !start && !end;
       if (
         !paused &&
         Number.isFinite(el.duration) &&
@@ -274,7 +397,7 @@ class Mixer {
       ) {
         const limit = Math.min(end ?? el.duration, el.duration);
         if (el.currentTime >= limit || el.ended) {
-          if (l.loop && start < limit) {
+          if (loop && start < limit) {
             el.currentTime = start;
             if (el.paused)
               el.play().catch((e) => {
@@ -288,7 +411,7 @@ class Mixer {
           el.currentTime = start;
         }
       }
-      if (el.playbackRate !== l.speed) el.playbackRate = l.speed;
+      if (el.playbackRate !== speed) el.playbackRate = speed;
       source.gain.gain.setTargetAtTime(
         l.muted ? 0 : l.volume * gain,
         this.ac.currentTime,
@@ -312,7 +435,8 @@ class Mixer {
       l.fit === "contain" ? Math.min(w / sw, h / sh) : Math.max(w / sw, h / sh);
     let dw = l.fit === "stretch" ? w : sw * scale,
       dh = l.fit === "stretch" ? h : sh * scale;
-    ctx.drawImage(el, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    const decoded = source.frames?.current(el.currentTime);
+    ctx.drawImage(decoded || el, (w - dw) / 2, (h - dh) / 2, dw, dh);
   }
   frame(show, black, clock) {
     const c = this.canvas,
@@ -327,6 +451,23 @@ class Mixer {
       this.buffer.height = h;
     }
     const ctx = this.ctx;
+    this.showSpeed = show.speed;
+    if (this.pan)
+      this.pan.pan.setTargetAtTime(show.pan, this.ac.currentTime, 0.02);
+    const solo = show.layers.some((l) => l.solo);
+    const gpu =
+      this.gpu?.ready &&
+      !show.layers.some(
+        (l) =>
+          l.active >= 0 &&
+          (l.hue ||
+            l.saturation !== 1 ||
+            l.brightness !== 1 ||
+            l.contrast !== 1 ||
+            l.blur ||
+            l.react),
+      );
+    if (gpu) this.gpu.begin(w, h);
     this.level = 0;
     if (this.analyser) {
       this.analyser.getFloatTimeDomainData(this.samples);
@@ -338,15 +479,21 @@ class Mixer {
     ctx.fillRect(0, 0, w, h);
     if (this.bus)
       this.bus.gain.setTargetAtTime(
-        black ? 0 : show.master,
+        black ? 0 : show.master * show.volume,
         this.ac.currentTime,
         0.015,
       );
     for (const l of show.layers) {
       const tr = this.tracks.get(l);
       if (!tr) continue;
-      const weight =
-        l.side === "A" ? 1 - show.cross : l.side === "B" ? show.cross : 1;
+      const hidden = l.bypass || (solo && !l.solo);
+      const weight = hidden
+        ? 0
+        : l.side === "A"
+          ? 1 - show.cross
+          : l.side === "B"
+            ? show.cross
+            : 1;
       const pct = tr.duration
         ? Math.min(1, (clock - tr.start) / tr.duration)
         : 1;
@@ -366,10 +513,33 @@ class Mixer {
       sc.globalAlpha = pct;
       this.source(sc, tr.now, l, w, h, clock, tr.paused, pct * weight);
       sc.restore();
-      if (black || l.opacity === 0) continue;
+      if (black || l.opacity === 0 || hidden || l.videoMute) continue;
+      const p = tr.now.clip.params || {},
+        blend = p.blend || l.blend;
+      const panX = l.panX + (p.panX || 0),
+        panY = l.panY + (p.panY || 0),
+        angle = l.rotate + (p.rotate || 0),
+        zoom = l.zoom * (p.zoom || 1);
+      if (gpu) {
+        const el = tr.now.el;
+        const direct =
+          !tr.old &&
+          pct === 1 &&
+          el instanceof HTMLVideoElement &&
+          el.readyState >= 2 &&
+          (l.fit === "stretch" ||
+            Math.abs(el.videoWidth / el.videoHeight - w / h) < 0.001);
+        this.gpu.layer(
+          direct ? tr.now.frames?.current(el.currentTime) || el : this.buffer,
+          { opacity: l.opacity * weight, blend, panX, panY, angle, zoom },
+          w,
+          h,
+        );
+        continue;
+      }
       ctx.save();
       ctx.globalAlpha = l.opacity * weight;
-      ctx.globalCompositeOperation = l.blend;
+      ctx.globalCompositeOperation = blend;
       if (
         l.hue ||
         l.saturation !== 1 ||
@@ -389,13 +559,18 @@ class Mixer {
           ") blur(" +
           l.blur +
           "px)";
-      ctx.translate(w * (0.5 + l.panX), h * (0.5 + l.panY));
-      ctx.rotate((l.rotate * Math.PI) / 180);
-      const z = l.zoom * (1 + this.level * l.react);
+      ctx.translate(w * (0.5 + panX), h * (0.5 + panY));
+      ctx.rotate((angle * Math.PI) / 180);
+      const z = zoom * (1 + this.level * l.react);
       ctx.scale(z, z);
       ctx.drawImage(this.buffer, -w / 2, -h / 2);
       ctx.restore();
     }
+    if (gpu) {
+      this.gpu.finish();
+      ctx.drawImage(this.gpu.canvas, 0, 0);
+    }
+    this.backend = gpu ? "WebGPU" : "Canvas 2D";
     if (!black && show.master < 1) {
       ctx.fillStyle = "rgba(0,0,0," + (1 - show.master) + ")";
       ctx.fillRect(0, 0, w, h);
