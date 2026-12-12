@@ -348,6 +348,11 @@ function backgroundFrame() {
 document.addEventListener("visibilitychange", () => {
   nextFrame = performance.now();
 });
+// The mixer already paces the program at show.frameRate. A second capture
+// timer can miss alternating frames when a draw lands just before its tick.
+function captureProgram() {
+  return mixer.canvas.captureStream();
+}
 function bankMenu() {
   const base = $("banks");
   base.replaceChildren();
@@ -526,7 +531,7 @@ act("output", async () => {
       await new Promise((r) => setTimeout(r, 40));
     }
     if (!vid) throw Error("Output display did not initialize.");
-    stream = $("program").captureStream(show.frameRate);
+    stream = captureProgram();
     vid.srcObject = stream;
     await vid.play();
     mapOutput();
@@ -689,7 +694,7 @@ act("record", async () => {
   }
   if (savingCapture) return;
   mixer.audio();
-  const media = $("program").captureStream(show.frameRate);
+  const media = captureProgram();
   for (const t of mixer.audioFeed.stream.getAudioTracks())
     media.addTrack(t.clone());
   const mime = ["video/webm;codecs=vp8,opus", "video/webm"].find((t) =>

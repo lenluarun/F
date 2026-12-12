@@ -114,7 +114,7 @@ async function toggleScreen(id) {
   }
   const win = window.open("output.html", "projector-" + id);
   if (!win) throw Error("Display already in use or disconnected.");
-  const media = $("program").captureStream(show.frameRate);
+  const media = captureProgram();
   screens.set(id, { win, media });
   try {
     for (let i = 0; i < 120 && !win.closed; i++) {
