@@ -7,7 +7,7 @@ def build():
     out=ROOT/'dist'/f'Lenlu-Stageworks-{version}-Source.zip'
     out.parent.mkdir(exist_ok=True)
     paths=[ROOT/f for f in ('README.md','build.ps1','package.json','package-lock.json','.gitignore','.gitattributes')]
-    for folder in ('studio','console','scripts','packaging','tests','.github/workflows'):
+    for folder in ('studio','console','native','docs','scripts','packaging','tests','.github/workflows'):
         paths.extend(p for p in (ROOT/folder).rglob('*') if p.is_file() and '__pycache__' not in p.parts and 'node_modules' not in p.parts and p.name!='publish-filecheck.yml')
     manifest={}
     def write(archive,name,data):
